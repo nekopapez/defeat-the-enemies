@@ -42,7 +42,7 @@ wss.on('connection', ws => {
         const r = rooms.get(String(m.code || '').toUpperCase().trim());
         if (!r) return send(ws, { t: 'err', msg: 'No game with that code. Check the code and try again.' });
         if (!r.open) return send(ws, { t: 'err', msg: 'That game has already started.' });
-        if (r.clients.size >= 9) return send(ws, { t: 'err', msg: 'That game is full (10 players max).' });
+        if (r.clients.size >= 11) return send(ws, { t: 'err', msg: 'That game is full (12 players max).' });
         const pid = r.next++; ws.room = r; ws.pid = pid; r.clients.set(pid, ws);
         send(ws, { t: 'joined', pid, code: r.code });
         send(r.host, { t: 'join', pid, name: String(m.name || 'Player').slice(0, 24) });
