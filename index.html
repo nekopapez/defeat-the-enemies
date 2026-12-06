@@ -49,7 +49,8 @@ h1{font:400 clamp(44px,9vw,76px)/.95 'Luckiest Guy',Fredoka,sans-serif;margin:0 
 #clock{padding:8px 12px;flex:none;font-weight:700;text-align:center;min-width:120px}#clock small{display:block;color:var(--mut);font-weight:400}
 #right{position:fixed;right:8px;top:96px;display:flex;flex-direction:column;gap:8px;width:184px}
 #mini{width:184px;height:184px;display:block}
-#board{padding:8px 10px;font-size:13px}#board div{display:flex;gap:6px;align-items:center;padding:2px 0}#board i{width:10px;height:10px;border-radius:3px;flex:none}#board .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#board em{white-space:nowrap}#board .dead{opacity:.4;text-decoration:line-through}#board em{margin-left:auto;font-style:normal;color:var(--mut)}
+#board{padding:8px 10px;font-size:13px}#board .alh{font-weight:700;margin-top:4px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.alb{flex:none;min-height:40px;color:#fff;font-weight:700;border:2px solid #0006}#alPick button,.netal button{color:#fff;font-weight:700}#alPick button.on,.netal button.on{outline:3px solid #fff;outline-offset:-3px}.netal{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.netal button{flex:1 1 0;min-height:38px}#board div{display:flex;gap:6px;align-items:center;padding:2px 0}#board i{width:10px;height:10px;border-radius:3px;flex:none}#board .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#board em{white-space:nowrap}#board .dead{opacity:.4;text-decoration:line-through}#board em{margin-left:auto;font-style:normal;color:var(--mut)}
 #side{position:fixed;left:8px;top:96px;width:250px;padding:12px;max-height:calc(100% - 300px);overflow:auto}
 #side h3{padding-right:46px;margin:0 0 4px;font-size:17px;color:var(--gold)}#side p{margin:4px 0 8px;color:var(--mut);font-size:13px}
 #side .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}#side .grid button{font-size:13px;display:flex;gap:6px;align-items:center;justify-content:flex-start}
@@ -102,6 +103,7 @@ button.x{background:#d33a3a;width:40px;min-height:40px;padding:0;font-size:18px;
   <h1>Defeat the Enemies</h1>
   <p class="sub">Start with nothing. Chop, mine and build a giant castle. Everywhere your team walks, the ground turns your color &mdash; the team with the most color wears the Crown. Beat every team, or paint 75% of the map, to win!</p>
   <div class="row"><label for="pname">Your name</label><input id="pname" maxlength="24" value="Golden Death Star"></div>
+  <div class="row"><label>Game type</label><div class="seg" id="gtSeg"><button data-g="ffa" class="on">Free for all</button><button data-g="teams">Teams</button></div><div id="alPick" class="seg hide" style="margin-top:6px"></div></div>
   <div class="row"><label>Mode</label><div class="seg" id="modeSeg"><button data-m="solo" class="on">Solo vs bots</button><button data-m="multi">Big battle (12 teams)</button></div></div>
   <div class="row"><label>Difficulty</label><div class="seg" id="diffSeg"><button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="hard">Hard</button><button data-d="impossible">Impossible</button></div></div>
   <div class="row"><label>Enemy teams <span id="nTeams"></span></label><div id="slots"></div>
@@ -123,13 +125,15 @@ const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], cla
 const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const lerpA=(a,b,t)=>{let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t};
 const NET={on:false,host:false,client:false,ws:null,pid:0,code:'',players:[],started:false,exec:null,ev:[],shots:[],nchg:new Set(),uSent:new Map(),bSent:new Map(),umap:new Map(),bmap:new Map(),snapT:0,tsT:0,tsDirty:0,inT:0,mvUntil:0,wasMv:0,wantDock:0};
+const ally=(a,b)=>a===b||(!!a&&!!b&&a.al>=0&&a.al===b.al);
+const AL=[{n:'Blue Team',c:['#1e88e5','#64b5f6','#0d47a1','#4fc3f7','#3949ab','#81d4fa']},{n:'Red Team',c:['#e53935','#ff8a80','#b71c1c','#ff5252','#d81b60','#ff7043']},{n:'Green Team',c:['#43a047','#a5d6a7','#1b5e20','#76ff03','#00897b','#c0ca33']},{n:'Gold Team',c:['#ffc61a','#fff176','#ff8f00','#ffe082','#f9a825','#ffd54f']}];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ================= DATA =================
-const RES=[{k:'wood',n:'Wood',c:'#a86b32'},{k:'stone',n:'Stone',c:'#9aa1a8'},{k:'gold',n:'Gold',c:'#ffc61a'},{k:'berry',n:'Berries',c:'#e0365f'},{k:'coal',n:'Coal',c:'#3a3d42'},{k:'iron',n:'Iron',c:'#d8b49a'},{k:'crystal',n:'Crystal',c:'#7fe3ff'},{k:'ruby',n:'Ruby',c:'#ff1f6a'},{k:'emerald',n:'Emerald',c:'#19d46f'},{k:'diamond',n:'Diamond',c:'#eafcff'},{k:'sapphire',n:'Sapphire',c:'#2f6bff'},{k:'amethyst',n:'Amethyst',c:'#a259ff'},{k:'topaz',n:'Topaz',c:'#ffa726'}];
+const RES=[{k:'wood',n:'Wood',c:'#a86b32'},{k:'stone',n:'Stone',c:'#9aa1a8'},{k:'gold',n:'Gold',c:'#ffc61a'},{k:'berry',n:'Berries',c:'#e0365f'},{k:'coal',n:'Coal',c:'#3a3d42'},{k:'iron',n:'Iron',c:'#d8b49a'},{k:'crystal',n:'Crystal',c:'#7fe3ff'},{k:'ruby',n:'Ruby',c:'#ff1f6a'},{k:'emerald',n:'Emerald',c:'#19d46f'},{k:'diamond',n:'Diamond',c:'#eafcff'},{k:'sapphire',n:'Sapphire',c:'#2f6bff'},{k:'amethyst',n:'Amethyst',c:'#a259ff'},{k:'topaz',n:'Topaz',c:'#ffa726'},{k:'lava',n:'Lava',c:'#ff3d00'}];
 const RC=Object.fromEntries(RES.map(r=>[r.k,r]));
-const GEMS=new Set(['crystal','ruby','emerald','diamond','sapphire','amethyst','topaz']);
-const NODE={wood:{amt:30,t:.7,v:'Chop'},stone:{amt:50,t:.9,v:'Mine'},gold:{amt:25,t:1.1,v:'Mine'},berry:{amt:20,t:.5,v:'Pick'},coal:{amt:25,t:1,v:'Mine'},iron:{amt:25,t:1.2,v:'Mine'},crystal:{amt:15,t:1.4,v:'Mine'},ruby:{amt:12,t:1.6,v:'Mine'},emerald:{amt:10,t:1.8,v:'Mine'},diamond:{amt:8,t:2.2,v:'Mine'},sapphire:{amt:12,t:1.6,v:'Mine'},amethyst:{amt:12,t:1.6,v:'Mine'},topaz:{amt:14,t:1.4,v:'Mine'}};
+const GEMS=new Set(['crystal','ruby','emerald','diamond','sapphire','amethyst','topaz','lava']);
+const NODE={wood:{amt:30,t:.7,v:'Chop'},stone:{amt:50,t:.9,v:'Mine'},gold:{amt:25,t:1.1,v:'Mine'},berry:{amt:20,t:.5,v:'Pick'},coal:{amt:25,t:1,v:'Mine'},iron:{amt:25,t:1.2,v:'Mine'},crystal:{amt:15,t:1.4,v:'Mine'},ruby:{amt:12,t:1.6,v:'Mine'},emerald:{amt:10,t:1.8,v:'Mine'},diamond:{amt:8,t:2.2,v:'Mine'},sapphire:{amt:12,t:1.6,v:'Mine'},amethyst:{amt:12,t:1.6,v:'Mine'},topaz:{amt:14,t:1.4,v:'Mine'},lava:{amt:14,t:1.3,v:'Mine'}};
 const zeroRes=()=>Object.fromEntries(RES.map(r=>[r.k,0]));
 const NAMES=['BlockyBob','PixelPanda','LavaLlama','TurboTaco','NinjaNugget','CaptainCookie','SirBuildsALot','MegaMoose','ShadowSpud','RobotRaccoon','BaconBrick','NoobSlayer','CrispyKnight','WaffleWarrior','DinoDash','FrostyFries','EpicEggplant','ThunderToast','SneakyNoodle','CosmicCorn','KingKoala','BlazeBanana','StormySock','LuckyLemon'];
 const rname=()=>pick(NAMES)+(Math.random()<.6?(10+Math.random()*990|0):'');
@@ -172,6 +176,15 @@ const BLD={
  doom:{n:'Doom Cannon',lv:9,cost:{stone:200,gold:120,iron:60,diamond:4},hp:1500,r:3.2,wpn:{range:50,dmg:180,rate:.25,p:'ball',splash:7,h:3},d:'Mega explosion'},
  skylaser:{n:'Sky Laser',lv:9,cost:{gold:150,crystal:30,emerald:15,diamond:6},hp:1600,r:2.6,wpn:{range:90,dmg:30,rate:4,p:'laser',h:16},d:'Beams enemies across the map'},
  statue:{n:'Golden Statue',lv:10,cost:{gold:300,ruby:20,emerald:20,diamond:10},hp:3000,r:3,max:1,d:'Legend! +50% all gathering'},
+ purplebeam:{n:'Purple Laser',lv:4,cost:{stone:25,gold:10},hp:650,r:2,wpn:{range:27,dmg:2.2,rate:10,p:'plaser',h:6.2},d:'Purple laser that NEVER stops firing'},
+ mortar:{n:'Mortar',lv:4,cost:{wood:20,stone:25,gold:6},hp:600,r:2.2,wpn:{range:36,dmg:24,rate:.5,p:'ball',splash:3,h:1.4},d:'Lobs bombs over walls onto groups'},
+ firetower:{n:'Fire Tower',lv:4,cost:{stone:25,gold:8,lava:3},hp:700,r:2.2,wpn:{range:26,dmg:12,rate:1.6,p:'fire',splash:2.2,h:6},d:'Throws hot lava fireballs'},
+ watchtower:{n:'Watch Tower',lv:4,cost:{wood:30,stone:10,gold:4},hp:500,r:2,wpn:{range:34,dmg:6,rate:2,p:'arrow',h:9},d:'Tall lookout tower that shoots far'},
+ windmill:{n:'Windmill',lv:4,cost:{wood:30,stone:10,gold:3},hp:450,r:2.6,inc:{berry:2,wood:1},every:4,d:'+2 berries and +1 wood every 4s'},
+ house:{n:'House',lv:4,cost:{wood:25,stone:10,gold:2},hp:450,r:2.4,d:'+5 army size for each house'},
+ spikes:{n:'Spike Trap',lv:4,cost:{wood:12,stone:6,gold:2},hp:400,r:1.6,trap:14,d:'Sharp spikes hurt every enemy who walks by'},
+ tesla:{n:'Tesla Coil',lv:4,cost:{stone:20,gold:10,iron:3},hp:600,r:2,wpn:{range:20,dmg:13,rate:3,p:'blaser',h:7.2},d:'Zaps enemies with blue lightning'},
+ lavadrill:{n:'Lava Drill',lv:4,cost:{wood:30,stone:30,gold:6},hp:500,r:2.6,inc:{lava:1},every:5,d:'+1 lava every 5s'},
  fountain:{n:'Magic Fountain',lv:2,cost:{wood:15,stone:25,gold:3},hp:400,r:2.4,heal:3,d:'Sparkly water that slowly heals your people'},
  twinlaser:{n:'Twin Laser',lv:3,cost:{stone:20,gold:12,iron:2},hp:600,r:2.2,wpn:{range:32,dmg:6,rate:8,p:'laser',h:3.4},d:'Two red laser guns that spin and fire super fast'},
  icelaser:{n:'Ice Laser',lv:4,cost:{stone:40,gold:20,crystal:3},hp:700,r:2.2,wpn:{range:36,dmg:16,rate:2.5,p:'blaser',h:9.5},d:'Freezing blue laser beams'},
@@ -190,10 +203,10 @@ const TIERS=[['Campfire',1,2.4],['Camp',2,4],['Wooden Fort',3,5.6],['Stone Castl
 const MAXL=15,FCAP=50,CS=2.4,CTR=11*2.4+.4;
 const tierOf=L=>L<2?0:L<3?1:L<5?2:L<7?3:L<10?4:L<12?5:L<14?6:L<15?7:8;
 const CCOST=[null,{wood:20,stone:10,gold:2},{wood:50,stone:30,gold:6},{wood:90,stone:60,gold:12,berry:10},{wood:140,stone:100,gold:20,berry:20,iron:5},{wood:200,stone:150,gold:30,iron:12,coal:8},{wood:280,stone:220,gold:45,iron:20,coal:15},{wood:380,stone:300,gold:65,iron:30,crystal:6},{wood:500,stone:400,gold:90,iron:40,crystal:10,ruby:4},{wood:650,stone:520,gold:120,iron:50,emerald:5,diamond:2},{wood:850,stone:700,gold:160,iron:60,ruby:8,diamond:3},{wood:1100,stone:900,gold:220,iron:80,sapphire:8,emerald:8,diamond:4},{wood:1400,stone:1150,gold:300,iron:100,amethyst:10,topaz:10,diamond:6},{wood:1800,stone:1500,gold:400,iron:130,crystal:25,ruby:15,diamond:8},{wood:2400,stone:2000,gold:550,iron:170,sapphire:15,amethyst:15,topaz:15,diamond:12}];
-const ORETIP={berry:'red berry bushes',coal:'black rocks',iron:'grey rocks with tan bits',crystal:'rocks with light-blue crystals',ruby:'rocks with pink-red crystals',emerald:'rocks with green crystals',diamond:'rocks with white sparkly crystals',sapphire:'rocks with deep-blue crystals',amethyst:'rocks with purple crystals',topaz:'rocks with orange crystals'};
+const ORETIP={lava:'rocks with glowing orange-red lava crystals',berry:'red berry bushes',coal:'black rocks',iron:'grey rocks with tan bits',crystal:'rocks with light-blue crystals',ruby:'rocks with pink-red crystals',emerald:'rocks with green crystals',diamond:'rocks with white sparkly crystals',sapphire:'rocks with deep-blue crystals',amethyst:'rocks with purple crystals',topaz:'rocks with orange crystals'};
 const oreTip=(c,t)=>{const m=Object.keys(c).filter(k=>ORETIP[k]&&t.res[k]<c[k]);return m.length?`<small style="color:#ffd36b">Need more ${m.map(k=>RC[k].n).join(', ')}? Look for ${m.map(k=>ORETIP[k]).join(' and ')} just outside your castle. Click a worker, then click the rock.</small>`:''};
 const castleCost=L=>CCOST[Math.min(L,14)];
-const castleHP=L=>700+450*L, popCap=t=>FCAP, territory=t=>Math.min(36+t.level*3.5,95);
+const castleHP=L=>700+450*L, popCap=t=>Math.min(150,FCAP+5*count(t,'house')), territory=t=>Math.min(36+t.level*3.5,95);
 
 // ================= RENDERER =================
 const renderer=new W3.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -316,16 +329,16 @@ function initPaint(){const ext=MR+12,own=new Int8Array(PG*PG).fill(-1),land=new 
  const img=new Uint8Array(PG*PG*4),tex=new W3.DataTexture(img,PG,PG,W3.RGBAFormat);tex.magFilter=tex.minFilter=W3.LinearFilter;tex.needsUpdate=true;
  if(PAINT.tex)PAINT.tex.dispose();PAINTU.tex.value=tex;PAINTU.ext.value=ext;
  const mc=document.createElement('canvas');mc.width=mc.height=128;
- PAINT={own,land,img,tex,ext,land_n:L,bd:new Uint8Array(16),rr:0,bb:G.teams.map(()=>[PG,-1,PG,-1]),nw:new Uint8Array(G.teams.length),vis:new Uint32Array(PG*PG),gen:0,stk:new Int32Array(PG*PG),fT:2,fI:0,cnt:new Array(G.teams.length).fill(0),dirty:0,up:0,mc,mx:mc.getContext('2d'),mT:0,rgb:G.teams.map(t=>[t.col.r*255|0,t.col.g*255|0,t.col.b*255|0])}}
+ PAINT={own,land,img,tex,ext,land_n:L,bd:new Uint8Array(16),rr:0,bb:G.teams.map(()=>[PG,-1,PG,-1]),nw:new Uint8Array(G.teams.length),vis:new Uint32Array(PG*PG),gen:0,stk:new Int32Array(PG*PG),fT:2,fI:0,cnt:new Array(G.teams.length).fill(0),dirty:0,up:0,mc,mx:mc.getContext('2d'),mT:0,rgb:G.teams.map(t=>[t.col.r*255|0,t.col.g*255|0,t.col.b*255|0]),al:G.teams.map(t=>t.al>=0?t.al:-1)}}
 function paintAt(t,x,z,r){const P=PAINT;if(!P.own)return;const k=PG/(2*P.ext),ci=(x/P.ext*.5+.5)*PG,cj=(z/P.ext*.5+.5)*PG,rc=Math.max(r*k,.8),rr=rc*rc,id=t.id,c=P.rgb[id];
  const i0=Math.max(0,Math.floor(ci-rc)),i1=Math.min(PG-1,Math.ceil(ci+rc)),j0=Math.max(0,Math.floor(cj-rc)),j1=Math.min(PG-1,Math.ceil(cj+rc));
- for(let j=j0;j<=j1;j++){const dj=j+.5-cj;for(let i=i0;i<=i1;i++){const di=i+.5-ci;if(di*di+dj*dj>rr)continue;const q=j*PG+i;if(!P.land[q]||P.own[q]===id)continue;
+ for(let j=j0;j<=j1;j++){const dj=j+.5-cj;for(let i=i0;i<=i1;i++){const di=i+.5-ci;if(di*di+dj*dj>rr)continue;const q=j*PG+i;if(!P.land[q]||P.own[q]===id)continue;if(P.own[q]>=0&&P.al[id]>=0&&P.al[P.own[q]]===P.al[id])continue;
   if(P.own[q]>=0)P.cnt[P.own[q]]--;P.own[q]=id;P.cnt[id]++;if(P.chg)P.chg.push(q);const bb=P.bb[id];if(i<bb[0])bb[0]=i;if(i>bb[1])bb[1]=i;if(j<bb[2])bb[2]=j;if(j>bb[3])bb[3]=j;P.nw[id]=1;const o=q*4;P.img[o]=c[0];P.img[o+1]=c[1];P.img[o+2]=c[2];P.img[o+3]=255;P.bd[j>>6]=1}}}
 function fillLoops(t){const P=PAINT,id=t.id,b=P.bb[id];if(b[1]<0)return 0;const i0=Math.max(0,b[0]-1),i1=Math.min(PG-1,b[1]+1),j0=Math.max(0,b[2]-1),j1=Math.min(PG-1,b[3]+1);
- const own=P.own,vis=P.vis,stk=P.stk,g=++P.gen;let sp=0;const seed=q=>{if(own[q]!==id&&vis[q]!==g){vis[q]=g;stk[sp++]=q}};
+ const own=P.own,vis=P.vis,stk=P.stk,g=++P.gen,ma=P.al[id],mine=o=>o===id||(ma>=0&&o>=0&&P.al[o]===ma);let sp=0;const seed=q=>{if(!mine(own[q])&&vis[q]!==g){vis[q]=g;stk[sp++]=q}};
  for(let i=i0;i<=i1;i++){seed(j0*PG+i);seed(j1*PG+i)}for(let j=j0;j<=j1;j++){seed(j*PG+i0);seed(j*PG+i1)}
  while(sp>0){const q=stk[--sp],i=q%PG,j=(q-i)/PG;if(i>i0)seed(q-1);if(i<i1)seed(q+1);if(j>j0)seed(q-PG);if(j<j1)seed(q+PG)}
- let n=0;const c=P.rgb[id];for(let j=j0+1;j<j1;j++){let dirty=false;for(let i=i0+1;i<i1;i++){const q=j*PG+i;if(vis[q]===g||own[q]===id||!P.land[q])continue;if(own[q]>=0)P.cnt[own[q]]--;own[q]=id;P.cnt[id]++;if(P.chg)P.chg.push(q);const o=q*4;P.img[o]=c[0];P.img[o+1]=c[1];P.img[o+2]=c[2];P.img[o+3]=255;n++;dirty=true}if(dirty)P.bd[j>>6]=1}
+ let n=0;const c=P.rgb[id];for(let j=j0+1;j<j1;j++){let dirty=false;for(let i=i0+1;i<i1;i++){const q=j*PG+i;if(vis[q]===g||mine(own[q])||!P.land[q])continue;if(own[q]>=0)P.cnt[own[q]]--;own[q]=id;P.cnt[id]++;if(P.chg)P.chg.push(q);const o=q*4;P.img[o]=c[0];P.img[o+1]=c[1];P.img[o+2]=c[2];P.img[o+3]=255;n++;dirty=true}if(dirty)P.bd[j>>6]=1}
  if(n&&t.human&&n>40){const pc=(n/P.land_n*100);tt(t,`Loop closed! The inside turned your color (+${pc<.1?pc.toFixed(2):pc.toFixed(1)}%)`,'good');if(t.isPlayer)snd('up');const h=t.hero;if(h)floatT(h.x,h.y+3,h.z,'LOOP FILLED!','#ffd84a')}return n}
 function ownAt(x,z){const P=PAINT;if(!P.own)return -1;const i=(x/P.ext*.5+.5)*PG|0,j=(z/P.ext*.5+.5)*PG|0;if(i<0||j<0||i>=PG||j>=PG)return -1;return P.own[j*PG+i]}
 function paintPct(t){const P=PAINT;return P.cnt?P.cnt[t.id]/P.land_n*100:0}
@@ -367,7 +380,7 @@ function genWorld0(cfg){
     crown:{owner:null,cap:new Map(),cd:0,inc:0},sel:[],selB:null,place:null,cmd:null,bDirty:true,uid:1,tab:'castle',paused:false};
  const off=rnd(0,6.28);
  cfg.teams.forEach((tc,i)=>{const a=off+i/n*Math.PI*2,x=Math.cos(a)*RR,z=Math.sin(a)*RR;FLAT.push({x,z,r1:32,r2:48,base:1});
-  G.teams.push({id:i,name:tc.name,color:tc.color,col:new W3.Color(tc.color),isPlayer:!!tc.isPlayer,human:!!(tc.isPlayer||tc.human),pid:tc.pid,res:zeroRes(),level:1,castle:null,x,z,units:[],blds:[],alive:true,auto:{},queue:{},up:{},
+  G.teams.push({id:i,name:tc.name,color:tc.color,col:new W3.Color(tc.color),al:tc.al>=0?tc.al:-1,isPlayer:!!tc.isPlayer,human:!!(tc.isPlayer||tc.human),pid:tc.pid,res:zeroRes(),level:1,castle:null,x,z,units:[],blds:[],alive:true,auto:{},queue:{},up:{},
    mult:(tc.isPlayer||tc.human)?1:DIFF[cfg.diff].mult,dm:(tc.isPlayer||tc.human)?1:DIFF[cfg.diff].dm,hero:null,heroT:0,ai:{t:rnd(0,1),atkT:DIFF[cfg.diff].grace+rnd(0,40)},made:0,kills:0,ang:a})});
  G.ZT={id:99,name:'Zombies',color:'#6fae4e',col:col('#6fae4e'),units:[],blds:[],up:{},alive:true,zombie:true,dm:1,mult:1};
  buildTerrain();
@@ -379,9 +392,9 @@ function genWorld0(cfg){
   const k=Math.round(x/3.2)+','+Math.round(z/3.2);if(occ.has(k))return;occ.add(k);const nd=NODE[kind];
   nodes.push({kind,x,z,y:h,r:kind==='wood'?1.1:kind==='berry'?1.2:1.5,amt:nd.amt,max:nd.amt,s:rnd(.8,1.3),rot:rnd(0,6.28),round:Math.random()<.35,dead:false,respT:0,parts:[],kn:'n'})};
  const ring=(kind,cnt,cx,cz,r0,r1)=>{const tries=cnt*5;for(let i=0;i<tries&&cnt>0;i++){const a=rnd(0,6.28),d=rnd(r0,r1),L=nodes.length;tryNode(kind,cx+Math.cos(a)*d,cz+Math.sin(a)*d);if(nodes.length>L)cnt--}};
- for(const t of G.teams){ring('wood',70,t.x,t.z,31,90);ring('stone',20,t.x,t.z,31,62);ring('gold',7,t.x,t.z,33,50);ring('berry',9,t.x,t.z,31,46);ring('coal',5,t.x,t.z,45,70);ring('iron',5,t.x,t.z,45,72);ring('crystal',4,t.x,t.z,46,74);ring('ruby',5,t.x,t.z,46,76);ring('emerald',4,t.x,t.z,48,78);ring('diamond',3,t.x,t.z,48,78);ring('gold',4,t.x,t.z,50,85);ring('stone',8,t.x,t.z,62,100);ring('wood',40,t.x,t.z,90,140);ring('iron',3,t.x,t.z,80,120);ring('ruby',2,t.x,t.z,80,120);ring('sapphire',3,t.x,t.z,50,90);ring('amethyst',3,t.x,t.z,50,90);ring('topaz',3,t.x,t.z,50,90);ring('coal',3,t.x,t.z,80,120);ring('emerald',2,t.x,t.z,80,125);ring('diamond',2,t.x,t.z,85,130)}
+ for(const t of G.teams){ring('wood',70,t.x,t.z,31,90);ring('stone',20,t.x,t.z,31,62);ring('gold',7,t.x,t.z,33,50);ring('berry',9,t.x,t.z,31,46);ring('coal',5,t.x,t.z,45,70);ring('iron',5,t.x,t.z,45,72);ring('crystal',4,t.x,t.z,46,74);ring('ruby',5,t.x,t.z,46,76);ring('emerald',4,t.x,t.z,48,78);ring('diamond',3,t.x,t.z,48,78);ring('gold',4,t.x,t.z,50,85);ring('stone',8,t.x,t.z,62,100);ring('wood',40,t.x,t.z,90,140);ring('iron',3,t.x,t.z,80,120);ring('ruby',2,t.x,t.z,80,120);ring('sapphire',3,t.x,t.z,50,90);ring('amethyst',3,t.x,t.z,50,90);ring('topaz',3,t.x,t.z,50,90);ring('lava',4,t.x,t.z,44,74);ring('lava',2,t.x,t.z,80,125);ring('coal',3,t.x,t.z,80,120);ring('emerald',2,t.x,t.z,80,125);ring('diamond',2,t.x,t.z,85,130)}
  ring('wood',480*AF|0,0,0,30,MR);ring('stone',90*AF|0,0,0,30,MR);ring('berry',30*AF|0,0,0,30,MR);ring('gold',22,0,0,30,120);ring('crystal',18*AF|0,0,0,30,140);ring('ruby',16*AF|0,0,0,30,140);ring('emerald',14*AF|0,0,0,30,135);ring('diamond',12*AF|0,0,0,30,130);ring('ruby',6*AF|0,0,0,140,MR-20);ring('crystal',6*AF|0,0,0,140,MR-20);for(const k of ['sapphire','amethyst','topaz'])ring(k,8*AF|0,0,0,60,MR-20);for(const k of ['iron','coal','gold','emerald','diamond'])ring(k,5*AF|0,0,0,140,MR-20);
- G.teams.forEach((t,i)=>{const a=t.ang+Math.PI/n,x=Math.cos(a)*RR*.75,z=Math.sin(a)*RR*.75;ring('iron',5,x,z,0,18);ring('coal',5,x,z,0,18);ring('gold',3,x,z,0,14);ring('ruby',2,x,z,0,16);ring('emerald',1,x,z,0,16)});
+ G.teams.forEach((t,i)=>{const a=t.ang+Math.PI/n,x=Math.cos(a)*RR*.75,z=Math.sin(a)*RR*.75;ring('iron',5,x,z,0,18);ring('coal',5,x,z,0,18);ring('gold',3,x,z,0,14);ring('ruby',2,x,z,0,16);ring('emerald',1,x,z,0,16);ring('lava',3,x,z,0,18)});
  G.ngrid=new Map();for(const n of nodes){n.cr=n.kind==='wood'?.45*n.s:n.kind==='berry'?.85*n.s:1.3*n.s*(n.kind==='stone'?1.25:1.15);n.r=Math.max(n.r,n.cr);const k=gk(Math.floor(n.x/GS),Math.floor(n.z/GS));(G.ngrid.get(k)||G.ngrid.set(k,[]).get(k)).push(n)}
  G.byKind={};for(const r of RES)G.byKind[r.k]=nodes.filter(o=>o.kind===r.k);
  // ----- instanced node meshes
@@ -545,6 +558,15 @@ function bldModel(type,t){
  case 'healer':P(g,gBox(3,.6,3),st,0,.3,0);P(g,new W3.CylinderGeometry(.5,1.1,7,4),M(0x9dffc4,{p:{emissive:0x22aa55}}),0,4.1,0,0,.78,0);{const r=P(g,new W3.TorusGeometry(1.7,.12,6,24),M(0xb5ffd6,{p:{emissive:0x33ff88}}),0,5,0,Math.PI/2,0,0,false);g.userData.spin=r}break;
  case 'doom':{P(g,gCyl(3,3.4,1.6,16),M(0x2a2a2e),0,.8,0);const a=new W3.Group();a.position.y=2.4;g.add(a);P(a,gCyl(1.1,1.4,6,14),M(0x15161a,{std:1}),0,.6,2,Math.PI/2-.25);for(const z of [0,1.6,3])P(a,gCyl(1.5,1.5,.35,14),gold,0,.6-.25*z*.3,z+.4,Math.PI/2-.25);g.userData.aim=a;flagOn(g,t,-2.4,1.6,-2.4);break}
  case 'skylaser':P(g,gCyl(2,2.6,2,8),met,0,1,0);P(g,gCyl(.9,1.3,13,8),M(0xd8dde4,{std:1}),0,8,0);{const d=P(g,new W3.SphereGeometry(2.2,16,8,0,6.3,0,1.2),M(0xffffff,{std:1}),0,15.5,0,Math.PI);g.userData.spin=d}P(g,gSph(.6,10),M(0x7fe3ff,{p:{emissive:0x2ad0ff}}),0,15.6,0,0,0,0,false);break;
+ case 'purplebeam':P(g,gCyl(1.2,1.6,1,6),M(0x3a3448),0,.5,0);P(g,gCyl(.45,.8,4.6,6),M(0xd0c6e4,{std:1}),0,3.2,0);P(g,gCyl(1,1,.3,6),M(0x8a2bff,{p:{emissive:0x5a1a9a}}),0,5.5,0);{const c=P(g,new W3.OctahedronGeometry(.7),M(0xc04bff,{p:{emissive:0xc04bff}}),0,6.2,0,0,0,0,false);g.userData.spin=c}break;
+ case 'mortar':{P(g,gCyl(1.8,2,.8,12),st2,0,.4,0);P(g,gCyl(1.9,1.9,.25,12),st,0,.9,0);const a=new W3.Group();a.position.y=1.1;g.add(a);P(a,gCyl(.55,.7,1.8,12),M(0x2a2c30,{std:1}),0,.5,.3,-.6,0,0);P(a,gCyl(.62,.62,.2,12),gold,0,1.2,.75,-.6,0,0);g.userData.aim=a;break}
+ case 'firetower':P(g,gCyl(1.5,1.9,5,8),M(0x4a3a36,{t:'brick'}),0,2.5,0);P(g,gCyl(1.8,1.8,.6,8),M(0x2e2624),0,5.3,0);P(g,gCyl(1.3,1.1,.8,8),M(0xff5a00,{p:{emissive:0xff3d00}}),0,5.8,0,0,0,0,false);fireAt(g,0,5.9,0,1.3);break;
+ case 'watchtower':for(const [x,z] of [[-1,-1],[1,-1],[-1,1],[1,1]])P(g,gBox(.3,9,.3),dw,x*1.1,4.5,z*1.1);for(const y of [3,6])for(let i=0;i<4;i++){const o=P(g,gBox(2.6,.15,.15),dw,0,y,0);const a=i*Math.PI/2;o.position.set(Math.sin(a)*1.1,y,Math.cos(a)*1.1);o.rotation.y=a+Math.PI/2}P(g,gBox(3,.3,3),wood,0,9,0);P(g,gCone(2.3,1.8,4),tc,0,10.8,0,0,.78,0);miniArcher(g,t,0,9.1,0);flagOn(g,t,1.2,11.6,1.2,.7);break;
+ case 'windmill':{P(g,gCyl(1.4,2.2,6.5,8),M(0xeee4d0,{t:'brick'}),0,3.25,0);P(g,gCone(1.8,2,8),tc,0,7.5,0);P(g,gBox(1,1.6,.1),dw,0,.8,2.05);const hub=new W3.Group();hub.position.set(0,6.3,1.6);hub.rotation.x=Math.PI/2;g.add(hub);const bl=new W3.Group();hub.add(bl);for(let i=0;i<4;i++){const a=i*Math.PI/2;P(bl,gBox(.7,.08,4),M(0xf2ead8,{t:'plank'}),Math.sin(a)*2.1,0,Math.cos(a)*2.1,0,a,0)}P(bl,gCyl(.3,.3,.4,8),dw,0,0,0);g.userData.spin=bl;break}
+ case 'house':P(g,gBox(4,.3,3.6),st2,0,.15,0);P(g,gBox(3.6,2.6,3.2),wood,0,1.6,0);prism(4.2,1.8,3.8,tc,0,3.8,0);P(g,gBox(.9,1.6,.1),dw,0,1.1,1.62);windows(g,2.2,2,1.62,2);P(g,gBox(.6,1.4,.6),st,1.2,4.4,-.6);break;
+ case 'spikes':P(g,gCyl(1.6,1.7,.25,10),M(0x6b4a2b),0,.12,0);for(let i=0;i<14;i++){const a=i*2.4,r2=.3+(i%4)*.38;P(g,gCone(.16,.9,5),M(0xc0c4cc,{std:1}),Math.cos(a)*r2,.6,Math.sin(a)*r2)}break;
+ case 'tesla':P(g,gCyl(1.2,1.5,1,10),met,0,.5,0);P(g,gCyl(.3,.45,5,8),M(0x8a5a2a,{std:1}),0,3.5,0);for(const y of [2,3,4,5])P(g,new W3.TorusGeometry(.6-y*.05,.12,6,16),M(0xd08a40,{std:1}),0,y,0,Math.PI/2);{const c=P(g,gSph(.8,12),M(0x9fe8ff,{p:{emissive:0x37d8ff}}),0,6.6,0,0,0,0,false)}break;
+ case 'lavadrill':P(g,new W3.DodecahedronGeometry(2.4,0),M(0x3a2a26,{p:{flatShading:true}}),0,.6,0).scale.set(1,.5,1);P(g,gCyl(1.4,1.4,.15,12),M(0xff4a00,{p:{emissive:0xff3000}}),0,1.25,0,0,0,0,false);for(let i=0;i<3;i++){const a=i*2.09;P(g,gBox(.25,4.5,.25),met,Math.cos(a)*1,2.6,Math.sin(a)*1,Math.sin(a)*.2,0,-Math.cos(a)*.2)}{const d=P(g,gCone(.6,2.2,8),M(0xc0c8d0,{std:1}),0,2.2,0,Math.PI);g.userData.spin=d}break;
  case 'fountain':P(g,gCyl(2.3,2.5,.8,16),st,0,.4,0);P(g,gCyl(2,2,.2,16),M(0x5fc3ff,{p:{emissive:0x0a3a5a}}),0,.82,0);P(g,gCyl(.35,.5,2.4,10),st2,0,1.6,0);P(g,gCyl(1,.6,.35,12),st,0,2.8,0);P(g,gCyl(.8,.8,.15,12),M(0x8fdcff,{p:{emissive:0x1a5a8a}}),0,2.95,0);{const d=P(g,gSph(.35,10),M(0xbff0ff,{p:{emissive:0x3ab0ff}}),0,3.5,0,0,0,0,false);g.userData.spin=d}break;
  case 'twinlaser':{P(g,gCyl(1.5,1.9,1.4,10),met,0,.7,0);const a=new W3.Group();a.position.y=2.4;g.add(a);P(a,gBox(1.8,1,1.6),M(0xd0d6de,{std:1}),0,0,0);P(a,gBox(1.9,.2,1.7),tc,0,.55,0);for(const x of [-.55,.55]){P(a,gCyl(.18,.24,2.2,8),M(0x22252a,{std:1}),x,0,1.5,Math.PI/2);P(a,gSph(.22,8),M(0xff2a2a,{p:{emissive:0xff0000}}),x,0,2.65,0,0,0,false)}g.userData.aim=a;break}
  case 'icelaser':P(g,gCyl(1.6,2,.8,6),st2,0,.4,0);{const ice=M(0xbfefff,{std:1,p:{roughness:.1,metalness:.1,transparent:true,opacity:.85,emissive:0x0a4a6a}});P(g,gCyl(.6,1.3,7.4,6),ice,0,4.5,0);for(let i=0;i<3;i++){const a=i*2.09;const c=P(g,new W3.OctahedronGeometry(.6,0),ice,Math.cos(a)*1.1,1.6,Math.sin(a)*1.1);c.scale.set(1,2.4,1)}}P(g,new W3.OctahedronGeometry(.9),M(0x37d8ff,{p:{emissive:0x37d8ff}}),0,9.3,0,0,0,0,false);break;
@@ -587,7 +609,7 @@ const autoRot=(t,type,x,z)=>Math.atan2(t.x-x,t.z-z)+(type==='wall'||type==='bigw
 function canPlace(t,type,x,z){const d=BLD[type],r=d.r,c=t.castle;if(!c)return 'No castle';
  const dc=Math.hypot(x-c.x,z-c.z);if(dc<Math.max(19,c.r+3)+r)return 'Too close to your castle';if(!t.human&&dc>territory(t))return 'Outside your land (upgrade castle for more)';if(Math.hypot(x,z)>MR-6)return 'That is the edge of the world';
  if(H(x,z)<-.4)return 'Can’t build in water';if(Math.hypot(x,z)<CTR+10)return 'Too close to the Crown Tower';
- for(const o of G.teams)if(o!==t&&o.alive&&Math.hypot(x-o.x,z-o.z)<(t.human?16+r:territory(o)+4))return t.human?'Too close to an enemy castle':'Enemy land';
+ for(const o of G.teams)if(!ally(o,t)&&o.alive&&Math.hypot(x-o.x,z-o.z)<(t.human?16+r:territory(o)+4))return t.human?'Too close to an enemy castle':'Enemy land';
  for(const b of G.blds)if(!b.dead&&Math.hypot(x-b.x,z-b.z)<r+b.r+.4)return 'Something is in the way';
  for(const n of G.nodes)if(!n.dead&&Math.abs(n.x-x)<8&&Math.abs(n.z-z)<8&&Math.hypot(x-n.x,z-n.z)<r+n.r)return 'A tree or rock is in the way';
  if(d.max&&t.blds.filter(b=>b.type===type&&!b.dead).length>=d.max)return 'You can only have one';return ''}
@@ -601,7 +623,7 @@ const tanks=t=>t.units.filter(u=>u.type==='supertank'&&!u.dead).length+(t.queue.
 const makerOf=type=>{for(const k in BLD)if(BLD[k].makes===type||BLD[k].makes2===type)return k;return 'castle'};
 function gm(t,k){return t.mult*(t.up.spirit?1.25:1)*(count(t,'statue')?1.5:1)*(t.up.magnet&&GEMS.has(k)?2:1)}
 function give(t,k,n){t.res[k]+=n*gm(t,k)}
-function buyUnit(t,type,n=1){const d=UNI[type];let k=0;for(let i=0;i<n;i++){if(d.lv>t.level)break;const m=makerOf(type);if(m!=='castle'&&!count(t,m))break;if(d.secret&&(!t.human||tanks(t)>=TANKMAX))break;if(type!=='worker'&&!d.secret&&pop(t)>=FCAP)break;if(!canAfford(t,d.cost))break;pay(t,d.cost);t.queue[type]=(t.queue[type]||0)+1;k++}return k}
+function buyUnit(t,type,n=1){const d=UNI[type];let k=0;for(let i=0;i<n;i++){if(d.lv>t.level)break;const m=makerOf(type);if(m!=='castle'&&!count(t,m))break;if(d.secret&&(!t.human||tanks(t)>=TANKMAX))break;if(type!=='worker'&&!d.secret&&pop(t)>=popCap(t))break;if(!canAfford(t,d.cost))break;pay(t,d.cost);t.queue[type]=(t.queue[type]||0)+1;k++}return k}
 function upgradeCastle(t){if(t.level>=MAXL)return false;const c=castleCost(t.level);if(!canAfford(t,c))return false;pay(t,c);const old=tierOf(t.level);t.level++;const b=t.castle;const nh=castleHP(t.level);b.hp+=nh-b.maxhp;b.maxhp=nh;
  if(tierOf(t.level)!==old)rebuildCastle(t);else b.grow=.7;
  if(t.human){if(t.isPlayer)snd('up');const un=[...Object.entries(BLD).filter(([k,v])=>v.lv===t.level).map(([k,v])=>v.n),...Object.values(UNI).filter(v=>v.lv===t.level&&v.n!=='Worker'&&v.n!=='Soldier').map(v=>v.n),...UPG.filter(u=>u.lv===t.level).map(u=>u.n)];
@@ -622,13 +644,13 @@ function moveTo(u,x,z,stop,dt){const dx=x-u.x,dz=z-u.z,d=Math.hypot(dx,dz);if(d<
 const GS=8,grid=new Map();const gk=(i,j)=>((i+512)<<10)|(j+512);
 function buildGrid(){for(const a of grid.values())a.length=0;for(const u of G.units){if(u.dead)continue;const k=gk(Math.floor(u.x/GS),Math.floor(u.z/GS));let a=grid.get(k);if(!a){a=[];grid.set(k,a)}a.push(u)}}
 function nearestEnemy(x,z,r,team,skipZ){let best=null,bd=r*r;const x0=Math.floor((x-r)/GS),x1=Math.floor((x+r)/GS),z0=Math.floor((z-r)/GS),z1=Math.floor((z+r)/GS);
- for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const a=grid.get(gk(i,j));if(!a)continue;for(const e of a){if(e.team===team||e.dead)continue;if(skipZ&&e.type==='zombie')continue;const dx=e.x-x,dz=e.z-z,dd=dx*dx+dz*dz;if(dd<bd){bd=dd;best=e}}}return best}
-function nearestEnemyBld(x,z,r,team){let best=null,bd=1e9;for(const b of G.blds){if(b.dead||b.team===team)continue;const d=Math.hypot(b.x-x,b.z-z)-b.r;if(d<r&&d<bd){bd=d;best=b}}return best}
+ for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){const a=grid.get(gk(i,j));if(!a)continue;for(const e of a){if(e.dead||ally(e.team,team))continue;if(skipZ&&e.type==='zombie')continue;const dx=e.x-x,dz=e.z-z,dd=dx*dx+dz*dz;if(dd<bd){bd=dd;best=e}}}return best}
+function nearestEnemyBld(x,z,r,team){let best=null,bd=1e9;for(const b of G.blds){if(b.dead||ally(b.team,team))continue;const d=Math.hypot(b.x-x,b.z-z)-b.r;if(d<r&&d<bd){bd=d;best=b}}return best}
 function findNode(kind,x,z,t){const list=G.byKind[kind];if(list.length>250){const cx=Math.floor(x/GS),cz=Math.floor(z/GS),RM=Math.ceil(2*MR/GS);let best=null,bd=1e9;
   for(let r=0;r<=RM;r++){if(best&&(r-1)*GS>bd)break;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){if(i!==-r&&i!==r&&j!==-r&&j!==r)continue;const L=G.ngrid.get(gk(cx+i,cz+j));if(!L)continue;
-   for(const n of L){if(n.kind!==kind||n.dead||n.amt<=0)continue;let d=Math.hypot(n.x-x,n.z-z);for(const o of G.teams)if(o!==t&&o.alive&&Math.abs(n.x-o.x)<40&&Math.abs(n.z-o.z)<40&&Math.hypot(n.x-o.x,n.z-o.z)<40)d+=200;if(d<bd){bd=d;best=n}}}}return best}
+   for(const n of L){if(n.kind!==kind||n.dead||n.amt<=0)continue;let d=Math.hypot(n.x-x,n.z-z);for(const o of G.teams)if(!ally(o,t)&&o.alive&&Math.abs(n.x-o.x)<40&&Math.abs(n.z-o.z)<40&&Math.hypot(n.x-o.x,n.z-o.z)<40)d+=200;if(d<bd){bd=d;best=n}}}}return best}
  let best=null,bd=1e9;for(const n of list){if(n.dead||n.amt<=0)continue;let d=Math.hypot(n.x-x,n.z-z);
- for(const o of G.teams)if(o!==t&&o.alive&&Math.hypot(n.x-o.x,n.z-o.z)<40)d+=200;if(d<bd){bd=d;best=n}}return best}
+ for(const o of G.teams)if(!ally(o,t)&&o.alive&&Math.hypot(n.x-o.x,n.z-o.z)<40)d+=200;if(d<bd){bd=d;best=n}}return best}
 function hurt(e,dmg,src){if(e.dead||e.hp<=0)return;if(NET.client){e.hurtT=.18;return}if(e.kind==='b'&&dmg>5000)dmg=900;e.hp-=dmg;e.hurtT=.18;
  if(e.kind==='u'){if(e===G.me?.hero){const f=$('#flash');f.style.opacity=1;clearTimeout(f._t);f._t=setTimeout(()=>f.style.opacity=0,160)}if(e.hp<=0)killUnit(e,src)}
  else if(e.hp<=0)killBld(e,src)}
@@ -695,7 +717,7 @@ function heroCtl(u,dt){
 function findNear(kind,x,z,r){let b=null,bd=r;for(const n of G.byKind[kind]){if(n.dead)continue;const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}return b}
 
 // ================= PROJECTILES & FX =================
-const PJ={arrow:{g:new W3.BoxGeometry(.07,.07,1.1),c:0x6b4a2b,sp:42},ball:{g:new W3.SphereGeometry(.38,10,8),c:0x1a1a1a,sp:30},bolt:{g:new W3.BoxGeometry(.18,.18,2.8),c:0x3a2a1a,sp:70},orb:{g:new W3.SphereGeometry(.42,10,8),c:0xc49cff,sp:26,basic:1},bullet:{g:new W3.BoxGeometry(.12,.12,.7),c:0xffd84a,sp:90,basic:1}};
+const PJ={arrow:{g:new W3.BoxGeometry(.07,.07,1.1),c:0x6b4a2b,sp:42},ball:{g:new W3.SphereGeometry(.38,10,8),c:0x1a1a1a,sp:30},bolt:{g:new W3.BoxGeometry(.18,.18,2.8),c:0x3a2a1a,sp:70},orb:{g:new W3.SphereGeometry(.42,10,8),c:0xc49cff,sp:26,basic:1},bullet:{g:new W3.BoxGeometry(.12,.12,.7),c:0xffd84a,sp:90,basic:1},fire:{g:new W3.SphereGeometry(.34,8,6),c:0xff5a00,sp:32,basic:1}};
 for(const k in PJ){const p=PJ[k];p.m=IM(p.g,p.basic?new W3.MeshBasicMaterial({color:p.c}):new W3.MeshLambertMaterial({color:p.c}),400,false)}
 const beams=[];const beamG=new W3.CylinderGeometry(.09,.09,1,6).translate(0,.5,0).rotateX(Math.PI/2);
 for(let i=0;i<60;i++){const m=new W3.Mesh(beamG,new W3.MeshBasicMaterial({color:0xff2a2a,transparent:true,opacity:.9,blending:W3.AdditiveBlending,depthWrite:false}));m.visible=false;scene.add(m);beams.push({m,t:0})}
@@ -744,8 +766,8 @@ function superLaser(){const t=G.me,h=t&&t.hero;if(!h||h.dead||G.over)return;if(N
  const e=nearestEnemy(h.x,h.z,48,t)||nearestEnemyBld(h.x,h.z,40,t);const ang=e?Math.atan2(e.x-h.x,e.z-h.z):h.rot;h.rot=ang;h.act=1;const L=55,dx=Math.sin(ang),dz=Math.cos(ang);
  const a={x:h.x+dx*.8,y:h.y+1.6,z:h.z+dz*.8},b={x:h.x+dx*L,y:h.y+1.4,z:h.z+dz*L};
  slFx(a,b);if(NET.host)NET.ev.push({k:'sl',a:[a.x,a.y,a.z],b:[b.x,b.y,b.z]});let k=0;
- for(const u of G.units){if(u.dead||u.team===t)continue;const px=u.x-h.x,pz=u.z-h.z,al=px*dx+pz*dz;if(al<0||al>L)continue;if(Math.abs(px*dz-pz*dx)<2.4){hurt(u,99999,t);k++;burst(u.x,u.y+1.2,u.z,'#7ff6ff',6,1)}}
- for(const bd of G.blds){if(bd.dead||bd.team===t)continue;const px=bd.x-h.x,pz=bd.z-h.z,al=px*dx+pz*dz;if(al<-bd.r||al>L+bd.r)continue;if(Math.abs(px*dz-pz*dx)<bd.r+1.5){hurt(bd,1500,t);burst(bd.x,bd.y+2,bd.z,'#7ff6ff',10,1.4)}}
+ for(const u of G.units){if(u.dead||ally(u.team,t))continue;const px=u.x-h.x,pz=u.z-h.z,al=px*dx+pz*dz;if(al<0||al>L)continue;if(Math.abs(px*dz-pz*dx)<2.4){hurt(u,99999,t);k++;burst(u.x,u.y+1.2,u.z,'#7ff6ff',6,1)}}
+ for(const bd of G.blds){if(bd.dead||ally(bd.team,t))continue;const px=bd.x-h.x,pz=bd.z-h.z,al=px*dx+pz*dz;if(al<-bd.r||al>L+bd.r)continue;if(Math.abs(px*dz-pz*dx)<bd.r+1.5){hurt(bd,1500,t);burst(bd.x,bd.y+2,bd.z,'#7ff6ff',10,1.4)}}
  for(let i=1;i<12;i++){const s=i/12*L,x=h.x+dx*s,z=h.z+dz*s;puff(x,Math.max(H(x,z),-2.2)+.3,z,{c:'#46423d',vy:.9,life:1.6,s0:1,s1:3.2,a:.45})}
  snd('laser',h);snd('boom',h);if(!NET.exec){const f=$('#flash');f.style.background='rgba(120,240,255,.35)';f.style.opacity=1;clearTimeout(f._t);f._t=setTimeout(()=>{f.style.opacity=0;f.style.background=''},120)}
  floatT(h.x,h.y+3.2,h.z,k?`SUPER LASER! ${k} down`:'SUPER LASER!','#7ff6ff')}
@@ -800,9 +822,9 @@ function shoot(team,from,tg,dmg,type,splash){if(NET.host)NET.shots.push([type,te
 function updProjs(dt){const P2=G.projs;for(let i=P2.length-1;i>=0;i--){const p=P2[i];if(p.tg&&!p.tg.dead){p.tx=p.tg.x;p.tz=p.tg.z;p.ty=(p.tg.y||0)+(p.tg.kind==='b'?2:1.2)}
  p.k+=p.sp*dt/p.dist;const k=Math.min(p.k,1);const arc=p.type==='ball'?Math.sin(k*Math.PI)*p.dist*.25:p.type==='arrow'?Math.sin(k*Math.PI)*p.dist*.08:0;
  const nx=p.sx+(p.tx-p.sx)*k,nz=p.sz+(p.tz-p.sz)*k,ny=p.sy+(p.ty-p.sy)*k+arc;p.vx=nx-p.x;p.vy=ny-p.y;p.vz=nz-p.z;p.x=nx;p.y=ny;p.z=nz;
- if(k>=1){P2.splice(i,1);if(p.splash){for(let j=0;j<(p.splash>5?10:5);j++){puff(p.x+rnd(-1,1)*p.splash*.4,p.y+rnd(0,1),p.z+rnd(-1,1)*p.splash*.4,{c:'#5e554b',vy:rnd(1,2.5),life:rnd(1.8,3),s0:2,s1:p.splash*2,a:.6});if(j<3)puff(p.x,p.y+.5,p.z,{c:p.type==='orb'?'#c49cff':'#ffb347',vy:2,life:.5,s0:p.splash,s1:p.splash*1.6,a:.9})}burst(p.x,p.y,p.z,p.type==='orb'?'#c49cff':'#ffb347',p.splash>5?30:14,p.splash>5?2:1.2);snd('boom',p);
-   const t=p.team;for(const u of G.units)if(!u.dead&&u.team!==t&&Math.abs(u.x-p.x)<p.splash&&Math.abs(u.z-p.z)<p.splash&&Math.hypot(u.x-p.x,u.z-p.z)<p.splash)hurt(u,p.dmg,t);
-   for(const b of G.blds)if(!b.dead&&b.team!==t&&Math.hypot(b.x-p.x,b.z-p.z)<p.splash+b.r)hurt(b,p.dmg*.6,t)}
+ if(k>=1){P2.splice(i,1);if(p.splash){for(let j=0;j<(p.splash>5?10:5);j++){puff(p.x+rnd(-1,1)*p.splash*.4,p.y+rnd(0,1),p.z+rnd(-1,1)*p.splash*.4,{c:'#5e554b',vy:rnd(1,2.5),life:rnd(1.8,3),s0:2,s1:p.splash*2,a:.6});if(j<3)puff(p.x,p.y+.5,p.z,{c:p.type==='orb'?'#c49cff':p.type==='fire'?'#ff5a00':'#ffb347',vy:2,life:.5,s0:p.splash,s1:p.splash*1.6,a:.9})}burst(p.x,p.y,p.z,p.type==='orb'?'#c49cff':'#ffb347',p.splash>5?30:14,p.splash>5?2:1.2);snd('boom',p);
+   const t=p.team;for(const u of G.units)if(!u.dead&&!ally(u.team,t)&&Math.abs(u.x-p.x)<p.splash&&Math.abs(u.z-p.z)<p.splash&&Math.hypot(u.x-p.x,u.z-p.z)<p.splash)hurt(u,p.dmg,t);
+   for(const b of G.blds)if(!b.dead&&!ally(b.team,t)&&Math.hypot(b.x-p.x,b.z-p.z)<p.splash+b.r)hurt(b,p.dmg*.6,t)}
   else{const miss=!p.tg||p.tg.dead||p.tg.hp<=0;if((p.type==='arrow'||p.type==='bolt')&&(miss||p.tg.kind==='b')&&G.stuck.length<250){_v.set(p.vx,p.vy,p.vz);if(_v.lengthSq()<1e-6)_v.set(0,-1,0);_v.normalize();if(miss){p.y=H(p.x,p.z)+.3;if(_v.y>-.3){_v.y=-.6;_v.normalize()}}const bk=p.type==='bolt'?.9:.3;G.stuck.push({ty:p.type,x:p.x-_v.x*bk,y:p.y-_v.y*bk,z:p.z-_v.z*bk,q:new W3.Quaternion().setFromUnitVectors(ZV,_v),t:10})}if(!miss)hurt(p.tg,p.dmg,p.team)}}}}
 
 // ================= BUILDINGS UPDATE =================
@@ -824,6 +846,7 @@ function updBld(b,dt){const t=b.team,d=b.d;
   b.prodT=done?(types.some(ty=>t.queue[ty]>0)?.35:(b.type==='castle'?1.4:2.5)):1}}
  if(d.inc){b.incT+=dt;if(b.incT>=d.every){b.incT=0;for(const k in d.inc)give(t,k,d.inc[k]);if(t.isPlayer)floatT(b.x,b.y+4,b.z,Object.keys(d.inc).map(k=>'+'+d.inc[k]+' '+RC[k].n).join(' '),RC[Object.keys(d.inc)[0]].c)}}
  if(d.heal){b.cd-=dt;if(b.cd<=0){b.cd=1;for(const u of t.units)if(!u.dead&&u.hp<u.maxhp&&Math.hypot(u.x-b.x,u.z-b.z)<14){u.hp=Math.min(u.maxhp,u.hp+d.heal);if(Math.random()<.3)burst(u.x,u.y+2,u.z,'#5dff9a',1,.3)}}}
+ if(d.trap){b.tr=(b.tr||0)-dt;if(b.tr<=0){b.tr=.5;const R=b.r+1.6;for(const u of G.units)if(!u.dead&&!ally(u.team,t)&&Math.abs(u.x-b.x)<R&&Math.abs(u.z-b.z)<R&&Math.hypot(u.x-b.x,u.z-b.z)<R){hurt(u,d.trap,t);burst(u.x,u.y+.5,u.z,'#c0c0c0',2,.4)}}}
  if(d.bheal){b.bh2=(b.bh2||0)-dt;if(b.bh2<=0){b.bh2=1;for(const o of t.blds)if(!o.dead&&o.hp<o.maxhp&&(o.cons===undefined||o.cons>=1)&&Math.hypot(o.x-b.x,o.z-b.z)<24){o.hp=Math.min(o.maxhp,o.hp+d.bheal);if(Math.random()<.3)burst(o.x,o.y+3,o.z,'#7fe3ff',2,.4)}}}
  let w=d.wpn;if(b.type==='castle')w={range:20+t.level*1.5,dmg:4+t.level*2.5,rate:1,p:'arrow',h:4+tierOf(t.level)*3};
  if(w){b.cd-=dt;if(b.cd<=0){const e=nearestEnemy(b.x,b.z,w.range,t);if(e){b.cd=1/w.rate;const m=(t.dm||1)*(t.up.legend?1.5:1)*(t.up.fire&&!LASC[w.p]?1.4:1);shoot(t,{x:b.x,y:b.y+w.h,z:b.z},e,w.dmg*m,w.p,w.splash);
@@ -832,7 +855,7 @@ function spawnFrom(b,ty){const a=rnd(0,6.28),u=spawnUnit(b.team,ty,b.x+Math.cos(
  if(ty==='worker'&&b.team.human){u.task=null}if(FIGHT.includes(ty)&&b.team.rally){u.mode=b.team.rally.mode;u.goal=b.team.rally.goal;u.dest=b.team.rally.dest}}
 
 // ================= BOT AI =================
-const BOT_BUILD=[['barracks',1],['turret',1],['laser',1],['lumber',1],['wall',2],['range',1],['quarry',1],['tower',1],['goldmine',1],['turret',3],['laser',3],['farm',1],['forge',1],['cannon',1],['deep',1],['barracks',2],['tower',2],['lab',1],['ballista',1],['wizard',1],['gemdrill',1],['healer',1],['laser',5],['turret',5],['twinlaser',2],['icelaser',2],['fountain',1],['bank',1],['plasma',1],['doom',1],['skylaser',1],['statue',1],['gemmine',1],['prism',1],['shield',1],['twinlaser',4],['orbital',1],['deathray',1]];
+const BOT_BUILD=[['barracks',1],['turret',1],['laser',1],['lumber',1],['wall',2],['range',1],['quarry',1],['tower',1],['goldmine',1],['turret',3],['laser',3],['farm',1],['forge',1],['cannon',1],['deep',1],['barracks',2],['tower',2],['lab',1],['ballista',1],['wizard',1],['gemdrill',1],['healer',1],['laser',5],['turret',5],['house',2],['purplebeam',2],['windmill',1],['mortar',1],['firetower',1],['lavadrill',1],['tesla',1],['spikes',2],['watchtower',1],['twinlaser',2],['icelaser',2],['house',4],['fountain',1],['bank',1],['plasma',1],['doom',1],['skylaser',1],['statue',1],['gemmine',1],['prism',1],['shield',1],['twinlaser',4],['orbital',1],['deathray',1]];
 function findSpot(t,type){const r=BLD[type].r,c=t.castle;for(let i=0;i<25;i++){const a=rnd(0,6.28),d=rnd(19+r,territory(t)-r-1),x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d;if(!canPlace(t,type,x,z))return{x,z}}return null}
 function botThink(t){const L=t.level,ai=t.ai,D=DIFF[G.diff];
  const ws=t.units.filter(u=>u.type==='worker'&&!u.dead),army=t.units.filter(u=>FIGHT.includes(u.type)&&!u.dead);
@@ -840,7 +863,7 @@ function botThink(t){const L=t.level,ai=t.ai,D=DIFF[G.diff];
  for(const [ty,n] of BOT_BUILD){const d=BLD[ty];if(d.lv>L)continue;if(count(t,ty)<n){if(canAfford(t,d.cost)){const p=findSpot(t,ty);if(p){pay(t,d.cost);placeBld(t,ty,p.x,p.z)}}break}}
  for(const k of UPG)if(!t.up[k.k]&&k.lv<=L&&canAfford(t,k.cost)&&Math.random()<.3)buyUpg(t,k.k);
  const wantW=Math.min(6+L*2,30);if(ws.length+(t.queue.worker||0)<wantW)buyUnit(t,'worker');
- const wantA=Math.min(FCAP,6+L*4.4);const cc=castleCost(L);const rich=t.res.wood>cc.wood*.5&&t.res.stone>cc.stone*.5;
+ const wantA=Math.min(popCap(t),6+L*4.4);const cc=castleCost(L);const rich=t.res.wood>cc.wood*.5&&t.res.stone>cc.stone*.5;
  for(const ty of FIGHT)t.auto[ty]=army.length<wantA&&(rich||army.length<3+L*.5);
  // jobs
  const need=[];for(const k in cc){const miss=Math.max(0,cc[k]-t.res[k]);if(miss>0)need.push([k,miss/cc[k]])}need.sort((a,b)=>b[1]-a[1]);
@@ -850,7 +873,7 @@ function botThink(t){const L=t.level,ai=t.ai,D=DIFF[G.diff];
  {let need=Math.floor(army.length*D.paint)-army.filter(u=>u.mode==='paint').length;for(const u of army){if(need<=0)break;if(u.mode==='defend'||!u.mode){u.mode='paint';u.dest=null;need--}}}
  // attack
  if(G.time>ai.atkT&&army.length>=D.atk+Math.floor(L/4)){ai.atkT=G.time+D.every+rnd(0,30);
-  const foes=G.teams.filter(o=>o!==t&&o.alive);if(!foes.length)return;foes.sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z));
+  const foes=G.teams.filter(o=>!ally(o,t)&&o.alive);if(!foes.length)return;foes.sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z));
   const crownTry=Math.random()<.3&&G.crown.owner!==t,goal=Math.random()<.7?foes[0]:pick(foes);const n=Math.ceil(army.length*.7);
   army.slice(0,n).forEach(u=>{if(crownTry){u.mode='crown'}else{u.mode='attack';u.goal=goal}});
   if(goal.human&&!crownTry){tt(goal,`${t.name} is attacking you with ${n} fighters!`,'warn');say(t,pick(CHAT_ATK))}}
@@ -866,6 +889,8 @@ function updCrown(dt){const C=G.crown;C.cd-=dt;if(C.cd>0)return;C.cd=.5;
  if(C.owner){C.inc+=.5;if(C.inc>=3){C.inc=0;give(C.owner,'gold',3);give(C.owner,pick(['crystal','ruby','emerald','diamond','iron']),1)}
   const e=nearestEnemy(0,0,CTR+30,C.owner);if(e&&Math.random()<.8)shoot(C,{x:0,y:H(0,0)+29*CS,z:0},e,15,'laser')}}
 
+function winCheck(){const al=G.teams.filter(t=>t.alive),key=t=>t.al>=0?'a'+t.al:'t'+t.id,gs={};for(const t of al)(gs[key(t)]=gs[key(t)]||[]).push(t);const ks=Object.keys(gs);
+ if(ks.length<=1)return{w:al[0]||null};for(const k of ks){if(gs[k].reduce((a,t)=>a+paintPct(t),0)>=75)return{w:gs[k][0],how:'paint'}}return null}
 function updDay(dt){G.clock+=dt;const cyc=DAY+NIGHT,c=G.clock%cyc;const was=G.night;G.night=c>DAY;
  const k=c<DAY-10?0:c<DAY?(c-(DAY-10))/10:c<cyc-10?1:1-(c-(cyc-10))/10;G.nk=k;
  if(G.night&&!was){G.nights=(G.nights||0)+1;snd('zombie');toast('Night has fallen… zombies are coming for every castle!','warn');
@@ -895,9 +920,8 @@ function update(dt){G.time+=dt;G.nk=0;G.night=false;buildGrid();if(G.bDirty)rebu
  if(G.units.some(u=>u.dead)){G.units=G.units.filter(u=>!u.dead);for(const t of [...G.teams,G.ZT])t.units=t.units.filter(u=>!u.dead);G.sel=G.sel.filter(u=>!u.dead)}
  if(G.blds.some(b=>b.dead&&b.sink<=0)){G.blds=G.blds.filter(b=>!(b.dead&&b.sink<=0));for(const t of G.teams)t.blds=t.blds.filter(b=>!b.dead);if(G.selB&&G.selB.dead)G.selB=null}
  // win / lose
- if(NET.host){if(!G.over){const al=G.teams.filter(t=>t.alive);let w=al.length<=1?al[0]||G.me:null,how;if(!w)for(const t of al)if(paintPct(t)>=75){w=t;how='paint'}
-  if(w){netSend({t:'over',w:w.id,how});endGame(w===G.me,how)}else if(!G.me.alive&&!G.spec){G.spec=1;toast('Your castle fell! Keep this tab open so your friends can keep playing.','warn')}}}
- else if(!G.over&&G.me){if(!G.me.alive)endGame(false);else if(G.teams.every(t=>t===G.me||!t.alive))endGame(true);else if(paintPct(G.me)>=75)endGame(true,'paint')}}
+ if(!G.over&&G.me){const r=winCheck();if(r){const w=r.w||G.me;if(NET.host)netSend({t:'over',w:w.id,how:r.how});endGame(ally(w,G.me),r.how)}
+  else if(!G.me.alive&&!G.spec){if(!NET.host&&!G.teams.some(o=>o!==G.me&&o.alive&&ally(o,G.me)))endGame(false);else{G.spec=1;toast(NET.host?'Your castle fell! Keep this tab open so your friends can keep playing.':'Your castle fell, but your team is still fighting! Watch them win!','warn')}}}}
 function updFalls(dt){for(let i=G.falls.length-1;i>=0;i--){const f=G.falls[i],n=f.n;f.t+=dt;const k=Math.min(1,f.t/1.4),done=f.t>2.8;_fq.setFromAxisAngle(_v3.set(Math.cos(f.a),0,Math.sin(f.a)),k*k*1.52);
   _fm.makeTranslation(n.x,n.y,n.z).multiply(_fr.makeRotationFromQuaternion(_fq)).multiply(_ft.makeTranslation(-n.x,-n.y,-n.z));
   for(const [m,idx,mat] of n.parts){if(done){if(m.userData.trunk){_fx.makeTranslation(n.x,n.y,n.z).multiply(_fr.makeScale(1,.13,1)).multiply(_ft.makeTranslation(-n.x,-n.y,-n.z)).multiply(mat);m.setMatrixAt(idx,_fx)}else m.setMatrixAt(idx,Z0)}else m.setMatrixAt(idx,_fx.multiplyMatrices(_fm,mat));m.instanceMatrix.needsUpdate=true}
@@ -1125,13 +1149,13 @@ function clickAt(sx,sy,shift){const me=G.me,h=me.hero;
  if(!h||h.dead)return;
  if(NET.client){netSend({t:'hero',e:eref(e),g});if(g&&!e){G.selB=null;closeSide()}return}heroOrder(me,e,g)}
 function heroOrder(me,e,g){const h=me.hero;if(!h||h.dead)return;
- if(e&&(e.kind==='u'||e.kind==='b')&&e.team!==me){h.order={type:'attack',e};return}
+ if(e&&(e.kind==='u'||e.kind==='b')&&!ally(e.team,me)){h.order={type:'attack',e};return}
  if(e&&e.kn==='n'){h.order={type:'gather',n:e};h.hv=0;return}
  if(g){h.order={type:'move',x:g.x,z:g.z};G.selB=null;closeSide()}}
 function commandSel(e,g){const me=G.me,ws=G.sel.filter(u=>u.type==='worker'),fs=G.sel.filter(u=>u.type!=='worker');snd('click');
  if(e&&e.kn==='n'){for(const u of ws){u.task=e.kind;u.node=e;u.walkTo=null;u.warned=0}for(const u of fs){u.mode='move';u.dest={x:e.x,z:e.z}}
   toast(ws.length?`${ws.length>1?ws.length+' workers':'Worker'} will ${NODE[e.kind].v.toLowerCase()} ${RC[e.kind].n.toLowerCase()}`:'Moving there','good');return}
- if(e&&(e.kind==='u'||e.kind==='b')&&e.team!==me){for(const u of fs){u.target=e;if(e.team.castle&&!e.team.zombie){u.mode='attack';u.goal=e.team}}for(const u of ws){u.task=null;u.walkTo={x:e.x,z:e.z}}if(fs.length)toast(`Attack ${e.team.name}!`,'good');return}
+ if(e&&(e.kind==='u'||e.kind==='b')&&!ally(e.team,me)){for(const u of fs){u.target=e;if(e.team.castle&&!e.team.zombie){u.mode='attack';u.goal=e.team}}for(const u of ws){u.task=null;u.walkTo={x:e.x,z:e.z}}if(fs.length)toast(`Attack ${e.team.name}!`,'good');return}
  if(!g)return;
  if(Math.hypot(g.x,g.z)<CTR+8){for(const u of fs)u.mode='crown';if(fs.length)toast('Surround the Crown Tower!','good')}else for(const u of fs){u.mode='move';u.dest={x:g.x,z:g.z}}
  for(const u of ws){u.task=null;u.walkTo={x:g.x,z:g.z}}
@@ -1163,13 +1187,13 @@ function renderDock(force){if(NET.exec)return;if(!G||!G.me)return;const t=G.me,L
  const ws=t.units.filter(u=>u.type==='worker');
  const lockC=(lv,n)=>`<div class="card lock"><span class="tagl">Lv ${lv}</span><b>${n}</b><small>Unlocks at castle level ${lv}</small></div>`;
  if(G.tab==='castle'){const max=L>=MAXL,c=castleCost(L),tr=TIERS[tierOf(L)];
-  h+=`<div class="card big"><b>${tr[0]} \u00b7 Level ${L} / ${MAXL}</b><small>Health ${Math.ceil(t.castle.hp)} / ${t.castle.maxhp} \u00b7 Soldiers ${pop(t)}/${FCAP} \u00b7 Workers ${ws.length}</small><small>${max?'Your castle is a huge Mansion Castle!':'Upgrade to unlock new things, more land and a bigger castle.'}</small>${max?'':costH(c,t)}${max?'':oreTip(c,t)}<div class="btnrow"><button class="gold" data-a="upcastle" ${max||!canAfford(t,c)?'disabled':''}>${max?'Max level!':'Upgrade to Lv '+(L+1)}</button></div></div>`;h+=soupCard(t);
+  h+=`<div class="card big"><b>${tr[0]} \u00b7 Level ${L} / ${MAXL}</b><small>Health ${Math.ceil(t.castle.hp)} / ${t.castle.maxhp} \u00b7 Soldiers ${pop(t)}/${popCap(t)} \u00b7 Workers ${ws.length}</small><small>${max?'Your castle is a huge Mansion Castle!':'Upgrade to unlock new things, more land and a bigger castle.'}</small>${max?'':costH(c,t)}${max?'':oreTip(c,t)}<div class="btnrow"><button class="gold" data-a="upcastle" ${max||!canAfford(t,c)?'disabled':''}>${max?'Max level!':'Upgrade to Lv '+(L+1)}</button></div></div>`;h+=soupCard(t);
   const nextT=TIERS.find(x=>x[1]>L);if(nextT)h+=`<div class="card"><b>Next look</b><small>${nextT[0]} at level ${nextT[1]}</small></div>`;
   h+=[...Object.values(BLD).map(v=>[v.lv,v.n]),...Object.values(UNI).filter(v=>v.lv).map(v=>[v.lv,v.n])].filter(x=>x[0]>L).sort((a,b)=>a[0]-b[0]).slice(0,8).map(x=>lockC(x[0],x[1])).join('')}
  else if(G.tab==='workers'){const d=UNI.worker,q=t.queue.worker||0;
   h+=`<div class="card big"><b>Workers \u00d7${ws.length}${q?' (+'+q+' coming)':''}</b><small>No limit &mdash; get 1,000 or more! Click a worker, or drag a box around many, then click a tree, rock or spot on the map.</small>${costH(d.cost,t)}<div class="btnrow"><button class="go" data-a="buy:worker:1" ${canAfford(t,d.cost)?'':'disabled'}>Buy 1</button><button data-a="buy:worker:10">Buy 10</button><button data-a="buy:worker:50">Buy 50</button><button data-a="buy:worker:100">Buy 100</button><button data-a="buy:worker:500">Buy 500</button></div><div class="btnrow"><button data-a="task:all">Select all</button><button data-a="wkauto">Jobs for idle</button></div></div>`;
   for(const r of RES){const n=ws.filter(u=>u.task===r.k).length;h+=`<div class="card"><b><i class="ci" style="background:${r.c};display:inline-block;vertical-align:-1px"></i> ${r.n}</b><small>${n} worker${n===1?'':'s'} on it</small><div class="btnrow"><button data-a="send:${r.k}:1">Send 1</button><button data-a="send:${r.k}:5">Send 5</button><button data-a="send:${r.k}:50">Send 50</button></div></div>`}}
- else if(G.tab==='units'){h+=`<div class="card big"><b>Soldiers ${pop(t)} / ${FCAP}</b><small>Your buildings keep sending fighters out while Auto is on. You can have up to ${FCAP}.</small></div>`;
+ else if(G.tab==='units'){h+=`<div class="card big"><b>Soldiers ${pop(t)} / ${popCap(t)}</b><small>Your buildings keep sending fighters out while Auto is on. You can have up to ${popCap(t)}. Build Houses for +5 each!</small></div>`;
   for(const k of FIGHT){const d=UNI[k],m=makerOf(k),lock=d.lv>L,noB=m!=='castle'&&!count(t,m),n=t.units.filter(u=>u.type===k).length,q=t.queue[k]||0;
   if(lock){h+=lockC(d.lv,d.n);continue}
   h+=`<div class="card"><b>${d.n} <small>\u00d7${n}${q?' (+'+q+')':''}</small></b><small>${noB?'Needs a '+BLD[m].n:d.d}</small>${costH(d.cost,t)}
@@ -1179,7 +1203,7 @@ function renderDock(force){if(NET.exec)return;if(!G||!G.me)return;const t=G.me,L
  else if(G.tab==='army'){const army=t.units.filter(u=>FIGHT.includes(u.type));const by=m=>army.filter(u=>u.mode===m).length;
   h+=`<div class="card big"><b>Army: ${army.length} fighters</b><small>Defending ${by('defend')} \u00b7 Attacking ${by('attack')} \u00b7 Painting ${by('paint')} \u00b7 Crown ${by('crown')} \u00b7 Moving ${by('move')+by('follow')}</small><div class="btnrow"><button class="go" data-a="army:pick">Select whole army</button></div></div>
   <button class="card" data-a="army:defend"><b>Defend my castle</b><small>Everyone comes home</small></button><button class="card" data-a="army:follow"><b>Follow me</b><small>Army follows your hero</small></button><button class="card" data-a="army:paint"><b>Paint the map!</b><small>Fighters spread out and color the ground</small></button><button class="card" data-a="army:crown"><b>Guard the Crown Tower</b><small>Surround the middle</small></button>`;
-  for(const o of G.teams)if(o!==t&&o.alive)h+=`<button class="card" data-a="army:t:${o.id}"><b style="color:${o.color}">Attack ${esc(o.name)}</b><small>Castle level ${o.level}</small></button>`}
+  for(const o of G.teams)if(!ally(o,t)&&o.alive)h+=`<button class="card" data-a="army:t:${o.id}"><b style="color:${o.color}">Attack ${esc(o.name)}</b><small>Castle level ${o.level}</small></button>`}
  if(force||(h!==dockSig&&!uiHold)){dockSig=h;$('#cards').innerHTML=h}}
 let uiHold=false;for(const id of ['#dock','#side'])$(id).addEventListener('pointerdown',()=>uiHold=true);addEventListener('pointerup',()=>setTimeout(()=>uiHold=false,50));addEventListener('pointercancel',()=>uiHold=false);
 function openSide(){if(NET.exec)return;renderSide(true)}
@@ -1207,7 +1231,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-t
 function doAction(a){const t=G.me,[c,x,y]=a.split(':');if(c==='slaser'){superLaser();return}if(c==='pet'){adoptPet(x);renderDock(true);return}if(c==='soupeat'){eatSoup();renderDock(true);return}if(c==='soupcook'){cookSoup(+x||1);renderDock(true);return}
  const army=()=>t.units.filter(u=>FIGHT.includes(u.type));
  if(c==='upcastle'){if(!upgradeCastle(t))toast('Not enough resources yet','warn')}
- else if(c==='buy'){const n=buyUnit(t,x,+y);if(!n){const d=UNI[x];toast(x!=='worker'&&pop(t)>=FCAP?'Army is full ('+FCAP+' soldiers max)':!canAfford(t,d.cost)?'Not enough resources':'Can\u2019t buy that yet','warn')}else toast(`Bought ${n} ${UNI[x].n}${n>1?'s':''}`,'good')}
+ else if(c==='buy'){const n=buyUnit(t,x,+y);if(!n){const d=UNI[x];toast(x!=='worker'&&pop(t)>=popCap(t)?'Army is full ('+popCap(t)+' soldiers max) \u2014 build Houses for more':!canAfford(t,d.cost)?'Not enough resources':'Can\u2019t buy that yet','warn')}else toast(`Bought ${n} ${UNI[x].n}${n>1?'s':''}`,'good')}
  else if(c==='auto'){t.auto[x]=!t.auto[x]}
  else if(c==='place'){cancelModes();if(!canAfford(t,BLD[x].cost)){toast('Not enough resources for '+BLD[x].n,'warn');return}G.place=x;G.dockOpen=false;hint('Click anywhere to place '+BLD[x].n+' \u00b7 R or \u27F3 to turn it \u00b7 Esc to cancel')}
  else if(c==='wkauto'){let n=0;const ks=['wood','wood','stone','stone','gold','berry'];for(const u of t.units)if(u.type==='worker'&&!u.task){u.task=ks[n%ks.length];u.node=null;u.walkTo=null;n++}toast(n?`${n} idle worker${n>1?'s':''} got jobs`:'No idle workers','good')}
@@ -1226,9 +1250,10 @@ function doAction(a){const t=G.me,[c,x,y]=a.split(':');if(c==='slaser'){superLas
  else if(c==='close'){G.sel=[];G.selB=null;closeSide()}
  renderDock(true)}
 function updHud(){const t=G.me;checkBadges();for(const r of RES)$('#r_'+r.k).textContent=fmt(t.res[r.k]);
- $('#meName').textContent=t.name;$('#meLv').textContent=`${TIERS[tierOf(t.level)][0]} · Level ${t.level}`;$('#mePop').textContent=`Workers ${t.units.filter(u=>u.type==='worker').length} \u00b7 Soldiers ${pop(t)}/${FCAP} \u00b7 Color ${paintPct(t).toFixed(1)}%`;if(!G.place)hint(G.sel.length?`${G.sel.length} selected \u00b7 click the map to send them \u00b7 Esc to deselect`:'');
- $('#clock').innerHTML=`Time ${Math.floor(G.time/60)}:${String(Math.floor(G.time%60)).padStart(2,'0')}<small>${G.teams.filter(o=>o!==t&&o.alive).length} enemies left</small>`;
- $('#board').innerHTML=G.teams.map(o=>`<div class="${o.alive?'':'dead'}"><i style="background:${o.color}"></i><span class="nm">${esc(o.name)}</span><em>${G.crown.owner===o?'\u{1F451} ':''}${paintPct(o).toFixed(0)}% \u00b7 L${o.level}</em></div>`).join('');
+ $('#meName').textContent=t.name;$('#meLv').textContent=`${TIERS[tierOf(t.level)][0]} · Level ${t.level}`;$('#mePop').textContent=`Workers ${t.units.filter(u=>u.type==='worker').length} \u00b7 Soldiers ${pop(t)}/${popCap(t)} \u00b7 Color ${paintPct(t).toFixed(1)}%`;if(!G.place)hint(G.sel.length?`${G.sel.length} selected \u00b7 click the map to send them \u00b7 Esc to deselect`:'');
+ $('#clock').innerHTML=`Time ${Math.floor(G.time/60)}:${String(Math.floor(G.time%60)).padStart(2,'0')}<small>${G.teams.filter(o=>!ally(o,t)&&o.alive).length} enemies left</small>`;
+ {const row=o=>`<div class="${o.alive?'':'dead'}"><i style="background:${o.color}"></i><span class="nm">${esc(o.name)}${o===t?' (you)':''}</span><em>${G.crown.owner===o?'\u{1F451} ':''}${paintPct(o).toFixed(0)}% \u00b7 L${o.level}</em></div>`;
+  $('#board').innerHTML=G.teams.some(o=>o.al>=0)?AL.map((a,i)=>{const m=G.teams.filter(o=>o.al===i);return m.length?`<div class="alh" style="color:${a.c[0]}">${a.n} \u00b7 ${m.reduce((s,o)=>s+paintPct(o),0).toFixed(0)}%</div>`+m.map(row).join(''):''}).join(''):G.teams.map(row).join('')}
  const h=t.hero;const dd=$('#dead');if(h&&h.dead&&t.alive){dd.classList.remove('hide');dd.textContent='Respawning in '+Math.ceil(t.heroT)}else dd.classList.add('hide');
  renderDock();renderSide();
  if(!G.tip&&G.time>1){G.tip=1;toast('Click trees to chop wood, grey rocks for stone and gold rocks for gold.')}
@@ -1236,25 +1261,31 @@ function updHud(){const t=G.me;checkBadges();for(const r of RES)$('#r_'+r.k).tex
  if(G.tip===2&&t.units.some(u=>u.type==='worker')){G.tip=3;toast('Click a worker (or drag a box around many), then click a tree or rock!','good')}}
 
 // ================= MENU / FLOW =================
-const lobby={mode:'solo',diff:'normal',bots:[rname(),rname(),rname()]};
-function renderSlots(){$('#slots').innerHTML=lobby.bots.map((n,i)=>`<div class="slot"><i style="background:${TEAMC[i+1]}"></i><input data-i="${i}" maxlength="20" value="${esc(n)}" aria-label="Team ${i+2} name"><button data-r="${i}" title="Random name">Random</button></div>`).join('');
+const lobby={mode:'solo',diff:'normal',gt:'ffa',myAl:0,botAl:[],bots:[rname(),rname(),rname()]};
+function botAl(i){const v=lobby.botAl[i];if(v>=0)return v;const other=lobby.myAl===0?1:0;return i%2===0?other:lobby.myAl}
+function renderSlots(){const tm=lobby.gt==='teams';$('#alPick').classList.toggle('hide',!tm);$('#alPick').innerHTML=tm?'<span style="align-self:center;font-weight:700;margin-right:4px">Your team:</span>'+AL.map((a,i)=>`<button data-al="${i}" class="${lobby.myAl===i?'on':''}" style="background:${a.c[0]}">${a.n}</button>`).join(''):'';
+ $('#slots').innerHTML=lobby.bots.map((n,i)=>`<div class="slot"><i style="background:${tm?AL[botAl(i)].c[0]:TEAMC[i+1]}"></i><input data-i="${i}" maxlength="20" value="${esc(n)}" aria-label="Team ${i+2} name">${tm?`<button class="alb" data-ba="${i}" style="background:${AL[botAl(i)].c[0]}" title="Change team">${AL[botAl(i)].n.split(' ')[0]}</button>`:''}<button data-r="${i}" title="Random name">Random</button></div>`).join('');
  $('#nTeams').textContent=`(${lobby.bots.length} of 11)`;$('#addSlot').disabled=lobby.bots.length>=11;$('#rmSlot').disabled=lobby.bots.length<=1;
  $('#mnote').textContent=lobby.mode==='multi'?'Every slot here is a bot. To play with real friends, use Play online with friends below.':'Each team is a bot. Rename them or press Random.'}
 $('#slots').addEventListener('input',e=>{if(e.target.dataset.i)lobby.bots[+e.target.dataset.i]=e.target.value});
-$('#slots').addEventListener('click',e=>{const r=e.target.dataset.r;if(r!==undefined){lobby.bots[+r]=rname();renderSlots()}});
+$('#gtSeg').onclick=e=>{const g=e.target.dataset.g;if(!g||NET.client)return;lobby.gt=g;document.querySelectorAll('#gtSeg button').forEach(b=>b.classList.toggle('on',b.dataset.g===g));renderSlots();if(NET.host)netLobby()};
+$('#alPick').onclick=e=>{const a=e.target.dataset.al;if(a===undefined)return;lobby.myAl=+a;lobby.botAl=lobby.botAl.map(v=>v);renderSlots();if(NET.host){NET.players[0].al=+a;netLobby()}else if(NET.client)netSend({t:'pickal',al:+a})};
+$('#slots').addEventListener('click',e=>{const ba=e.target.dataset.ba;if(ba!==undefined){lobby.botAl[+ba]=(botAl(+ba)+1)%4;renderSlots();if(NET.host)netLobby();return}const r=e.target.dataset.r;if(r!==undefined){lobby.bots[+r]=rname();renderSlots()}});
 $('#addSlot').onclick=()=>{if(lobby.bots.length<11){lobby.bots.push(rname());renderSlots()}};$('#rmSlot').onclick=()=>{if(lobby.bots.length>1){lobby.bots.pop();renderSlots()}};
 $('#modeSeg').onclick=e=>{const m=e.target.dataset.m;if(!m)return;lobby.mode=m;document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));if(m==='multi')while(lobby.bots.length<11)lobby.bots.push(rname());renderSlots()};
 $('#diffSeg').onclick=e=>{const d=e.target.dataset.d;if(!d)return;lobby.diff=d;document.querySelectorAll('#diffSeg button').forEach(b=>b.classList.toggle('on',b.dataset.d===d))};
 renderSlots();
+function colorTeams(list,tm){if(!tm){list.forEach((t,i)=>{t.color=TEAMC[i];t.al=-1});return list}list.sort((a,b)=>a.al-b.al);const k=[0,0,0,0];for(const t of list)t.color=AL[t.al].c[k[t.al]++%6];return list}
 function startGame(){initAudio();if(NET.client)return;if(NET.host){if(!NET.started)netStart();return}const name=myName();
- const teams=[{name,color:TEAMC[0],isPlayer:true},...lobby.bots.map((n,i)=>({name:(n.trim()||rname()).slice(0,20),color:TEAMC[i+1]}))];
+ const tm=lobby.gt==='teams',teams=colorTeams([{name,isPlayer:true,al:lobby.myAl},...lobby.bots.map((n,i)=>({name:(n.trim()||rname()).slice(0,20),al:botAl(i)}))],tm);
  beginGame({teams,diff:lobby.diff});
- toast(`Welcome, ${name}! Defeat all ${teams.length-1} enemy team${teams.length>2?'s':''}.`,'good')}
+ const foes=teams.filter(o=>!(tm&&o.al===lobby.myAl)).length-(tm?0:1),pals=tm?teams.filter(o=>o.al===lobby.myAl).length-1:0;
+ toast(tm?`Welcome, ${name}! You are on the ${AL[lobby.myAl].n} with ${pals} teammate${pals===1?'':'s'}. Beat the ${foes} enemy team${foes===1?'':'s'} together!`:`Welcome, ${name}! Defeat all ${foes} enemy team${foes>1?'s':''}.`,'good')}
 function beginGame(cfg){lobby.diff=cfg.diff;genWorld(cfg);$('#menu').classList.add('hide');$('#endscr').classList.add('hide');$('#hud').classList.remove('hide');G.tab='castle';G.dockOpen=false;dockSig='';closeSide();cam.dist=34;cam.pitch=.82;renderDock(true);resetCam()}
 $('#play').onclick=startGame;$('#again').onclick=()=>{$('#endscr').classList.add('hide');showMenu()};
 function showMenu(){$('#hud').classList.add('hide');$('#pausem').classList.add('hide');$('#menu').classList.remove('hide');genWorld({teams:[0,1,2,3,4,5].map(i=>({name:rname(),color:TEAMC[i]})),diff:'normal',demo:true});G.teams.forEach(t=>{t.level=[2,3,5,7,9,10][t.id];rebuildCastle(t)})}
-function endGame(win,how){G.over=true;const t=G.me;setTimeout(()=>{$('#endT').textContent=win?'Victory!':'Defeated';$('#endS').textContent=win?how==='paint'?`${t.name} painted ${Math.round(paintPct(t))}% of the whole map!`:`${t.name} defeated all the enemies on ${lobby.diff}!`:`Your castle fell. Try again, ${t.name}!`;
- const m=Math.floor(G.time/60);$('#endStats').innerHTML=[['Time',m+':'+String(Math.floor(G.time%60)).padStart(2,'0')],['Castle level',t.level],['Units made',t.made||0],['Enemies beaten',G.teams.filter(o=>o!==t&&!o.alive).length+' / '+(G.teams.length-1)]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+function endGame(win,how){G.over=true;const t=G.me;setTimeout(()=>{$('#endT').textContent=win?(t.al>=0?AL[t.al].n+' wins!':'Victory!'):'Defeated';$('#endS').textContent=win?how==='paint'?`${t.name} painted ${Math.round(paintPct(t))}% of the whole map!`:`${t.al>=0?AL[t.al].n+' ('+t.name+')':t.name} defeated all the enemies on ${lobby.diff}!`:`Your castle fell. Try again, ${t.name}!`;
+ const m=Math.floor(G.time/60);$('#endStats').innerHTML=[['Time',m+':'+String(Math.floor(G.time%60)).padStart(2,'0')],['Castle level',t.level],['Units made',t.made||0],['Enemies beaten',G.teams.filter(o=>!ally(o,t)&&!o.alive).length+' / '+G.teams.filter(o=>!ally(o,t)).length]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
  $('#endscr').classList.remove('hide');snd(win?'up':'bad')},win?600:1600)}
 function togglePause(){if(!G||G.state!=='play')return;if(NET.started){$('#pausem').classList.toggle('hide');return}G.paused=!G.paused;$('#pausem').classList.toggle('hide',!G.paused)}
 $('#pauseB').onclick=togglePause;$('#resume').onclick=togglePause;$('#quit').onclick=()=>{G.paused=false;if(NET.on){netReset();netBox('')}showMenu()};
@@ -1265,7 +1296,7 @@ $('#rl').onclick=()=>{cam.yaw+=Math.PI/4};$('#rr').onclick=()=>{cam.yaw-=Math.PI
 // ================= ONLINE PLAY =================
 // The host's browser runs the real world. Friends' browsers show a copy of it (sent ~10x a second)
 // and send their clicks and key presses to the host, which carries them out for their team.
-const UT=Object.keys(UNI),BT=['castle',...Object.keys(BLD)],RK=RES.map(r=>r.k),PJT=['arrow','ball','bolt','orb','bullet','laser','blaser','plaser','ylaser','glaser'],TAU=Math.PI*2,NQ=16;
+const UT=Object.keys(UNI),BT=['castle',...Object.keys(BLD)],RK=RES.map(r=>r.k),PJT=['arrow','ball','bolt','orb','bullet','laser','blaser','plaser','ylaser','glaser','fire'],TAU=Math.PI*2,NQ=16;
 function netSend(o){const w=NET.ws;if(w&&w.readyState===1)w.send(o instanceof ArrayBuffer?o:JSON.stringify(o))}
 function netBox(h){const el=$('#netBox');if(el)el.innerHTML=h}
 function myName(){return($('#pname').value.trim()||'Golden Death Star').slice(0,24)}
@@ -1282,23 +1313,30 @@ function netConnect(onOpen){
  ws.onclose=()=>{if(ws!==NET.ws)return;const inGame=G&&G.state==='play'&&NET.started&&!G.over,wasClient=NET.client;NET.ws=null;netReset();
   if(inGame&&wasClient){showMenu();netBox('<b>Lost connection to the game.</b> Ask your friend for the code and join again.')}
   else if(inGame)toast('Lost connection to the server — your friends’ teams are now bots.','warn');else netBox('Disconnected from the server.')}}
-function netLobbyHTML(){const ps=NET.players;return `<div class="room">Room code <b>${esc(NET.code)}</b></div>Friends open <b>${esc(location.host)}</b>, type the code and press Join.<div class="plist">${ps.map((p,i)=>`<span><i style="background:${TEAMC[i]}"></i>${esc(p.name)}${i===0?' (host)':''}</span>`).join('')}</div>`}
-function netLobby(){if(NET.host){const nb=Math.max(0,Math.min(lobby.bots.length,12-NET.players.length));netBox(netLobbyHTML()+`<p class="note">${NET.players.length} player${NET.players.length>1?'s':''} + ${nb} bot team${nb===1?'':'s'}. Press <b>Start online game</b> when everyone is in.</p>`);
-  netSend({t:'lobby',code:NET.code,players:NET.players.map(p=>({name:p.name,pid:p.pid}))})}}
+function netLobbyHTML(){const ps=NET.players,tm=NET.gt==='teams';return `<div class="room">Room code <b>${esc(NET.code)}</b></div>Friends open <b>${esc(location.host)}</b>, type the code and press Join.<div><b>${tm?'Teams':'Free for all'}</b></div>`+
+ (tm?AL.map((a,i)=>{const m=ps.filter(p=>p.al===i);return m.length?`<div class="plist"><b style="color:${a.c[0]};align-self:center">${a.n}:</b>${m.map(p=>`<span><i style="background:${a.c[0]}"></i>${esc(p.name)}${p.pid===0?' (host)':''}</span>`).join('')}</div>`:''}).join('')+`<div class="netal">${AL.map((a,i)=>`<button data-nal="${i}" class="${(ps.find(p=>p.pid===NET.pid)||{}).al===i?'on':''}" style="background:${a.c[0]}">Join ${a.n}</button>`).join('')}</div>`
+ :`<div class="plist">${ps.map((p,i)=>`<span><i style="background:${TEAMC[i]}"></i>${esc(p.name)}${p.pid===0?' (host)':''}</span>`).join('')}</div>`)}
+function netLobby(){if(NET.host){NET.gt=lobby.gt;const nb=Math.max(0,Math.min(lobby.bots.length,12-NET.players.length));netBox(netLobbyHTML()+`<p class="note">${NET.players.length} player${NET.players.length>1?'s':''} + ${nb} bot team${nb===1?'':'s'}. Press <b>Start online game</b> when everyone is in.</p>`);
+  netSend({t:'lobby',code:NET.code,gt:NET.gt,players:NET.players.map(p=>({name:p.name,pid:p.pid,al:p.al}))})}}
+$('#netBox').addEventListener('click',e=>{const a=e.target.dataset.nal;if(a===undefined)return;if(NET.host){NET.players[0].al=+a;lobby.myAl=+a;renderSlots();netLobby()}else if(NET.client)netSend({t:'pickal',al:+a})});
+function smallAl(){const c=[0,0,0,0];for(const p of NET.players)if(p.al>=0)c[p.al]++;const used=c.map((n,i)=>i).filter(i=>c[i]>0||i<2);return used.sort((a,b)=>c[a]-c[b])[0]}
 $('#mkRoom').onclick=()=>{initAudio();netConnect(()=>netSend({t:'host'}))};
 $('#jnRoom').onclick=()=>{initAudio();const c=$('#roomCode').value.trim().toUpperCase();if(c.length!==4){netBox('Type the 4-letter room code your friend gave you.');$('#roomCode').focus();return}netConnect(()=>netSend({t:'join',code:c,name:myName()}))};
 $('#roomCode').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('#jnRoom').click()});
-function netStart(){const hum=NET.players.slice(0,12),nb=Math.max(hum.length>1?0:1,Math.min(lobby.bots.length,12-hum.length));
- const cfg={seed:(Math.random()*4294967295)>>>0,diff:lobby.diff,teams:[...hum.map((p,i)=>({name:p.name,color:TEAMC[i],human:1,pid:p.pid})),...lobby.bots.slice(0,nb).map((n,j)=>({name:(n.trim()||rname()).slice(0,20),color:TEAMC[hum.length+j]}))]};
- netSend({t:'lock',open:false});netSend({t:'start',cfg});NET.started=true;cfg.teams[0].isPlayer=true;beginGame(cfg);PAINT.chg=[];
+function netStart(){const tm=lobby.gt==='teams',hum=NET.players.slice(0,12),nb=Math.max(hum.length>1?0:1,Math.min(lobby.bots.length,12-hum.length));
+ const list=hum.map(p=>({name:p.name,human:1,pid:p.pid,al:p.al>=0?p.al:0}));const cnt=[0,0,0,0];for(const t of list)cnt[t.al]++;const used=[0,1,2,3].filter(i=>cnt[i]>0);if(used.length<2)used.push([0,1,2,3].find(i=>!used.includes(i)));
+ for(let j=0;j<nb;j++){const al=used.slice().sort((a,b)=>cnt[a]-cnt[b])[0];cnt[al]++;list.push({name:(lobby.bots[j].trim()||rname()).slice(0,20),al})}
+ const cfg={seed:(Math.random()*4294967295)>>>0,diff:lobby.diff,teams:colorTeams(list,tm)};
+ netSend({t:'lock',open:false});netSend({t:'start',cfg});NET.started=true;cfg.teams.find(o=>o.pid===0).isPlayer=true;beginGame(cfg);PAINT.chg=[];
  toast(`Online game started! ${hum.length} player${hum.length>1?'s':''}. Keep this tab open — your friends are playing in your world.`,'good')}
 function netMsg(m){
  switch(m.t){
-  case 'room':Object.assign(NET,{on:true,host:true,code:m.code,players:[{pid:0,name:myName()}]});$('#play').textContent='Start online game';$('#mkRoom').disabled=true;$('#jnRoom').disabled=true;netLobby();break;
+  case 'room':Object.assign(NET,{on:true,host:true,code:m.code,players:[{pid:0,name:myName(),al:lobby.myAl}]});$('#play').textContent='Start online game';$('#mkRoom').disabled=true;$('#jnRoom').disabled=true;netLobby();break;
   case 'joined':Object.assign(NET,{on:true,client:true,pid:m.pid,code:m.code});$('#play').disabled=true;$('#play').textContent='Waiting for host…';$('#mkRoom').disabled=true;$('#jnRoom').disabled=true;netBox(`Joined room <b>${esc(m.code)}</b>! Waiting for the host to start…`);break;
   case 'err':netBox(esc(m.msg));break;
-  case 'lobby':if(NET.client&&!NET.started){NET.players=m.players;NET.code=m.code;netBox(netLobbyHTML()+'<p class="note">Waiting for the host to start…</p>')}break;
-  case 'join':if(NET.host&&!NET.started){if(NET.players.length>=12){netSend({t:'kick',pid:m.pid,msg:'That game is full (12 players max).'});break}NET.players.push({pid:m.pid,name:m.name});snd('up');netLobby()}break;
+  case 'lobby':if(NET.client&&!NET.started){NET.players=m.players;NET.code=m.code;NET.gt=m.gt;netBox(netLobbyHTML()+'<p class="note">Waiting for the host to start…</p>')}break;
+  case 'join':if(NET.host&&!NET.started){if(NET.players.length>=12){netSend({t:'kick',pid:m.pid,msg:'That game is full (12 players max).'});break}NET.players.push({pid:m.pid,name:m.name,al:smallAl()});snd('up');netLobby()}break;
+  case 'pickal':if(NET.host&&!NET.started){const p=NET.players.find(o=>o.pid===m.pid);if(p&&m.al>=0&&m.al<4){p.al=m.al|0;netLobby()}}break;
   case 'leave':if(NET.host){if(!NET.started){NET.players=NET.players.filter(p=>p.pid!==m.pid);netLobby()}else{const t=G.teams.find(o=>o.pid===m.pid&&o.human&&!o.isPlayer);if(t){t.human=false;t.ai.t=1;const h=t.hero;if(h&&!h.dead){h.mode='gather';h.task='wood'}toast(`${t.name} left the game — a bot took over their castle.`,'warn')}}}break;
   case 'start':if(NET.client){const cfg=m.cfg,i=cfg.teams.findIndex(o=>o.pid===NET.pid);if(i<0)break;cfg.teams[i].isPlayer=true;NET.started=true;beginGame(cfg);netClientInit();toast(`You are ${cfg.teams[i].name}! Defeat the other teams.`,'good')}break;
   case 'end':if(NET.client){NET.ws=null;const inG=G&&G.state==='play'&&!G.over;netReset();if(inG)showMenu();netBox(esc(m.msg||'The host left the game.'))}break;
@@ -1307,7 +1345,7 @@ function netMsg(m){
   case 'toast':if(NET.client)toast(m.msg,m.cls);break;
   case 'say':if(NET.client&&G.teams[m.i])say(G.teams[m.i],m.txt);break;
   case 'ev':if(NET.client)for(const e of m.ev){if(e.k==='sl'){const a={x:e.a[0],y:e.a[1],z:e.a[2]},b={x:e.b[0],y:e.b[1],z:e.b[2]};slFx(a,b);snd('laser',a);snd('boom',a)}}break;
-  case 'over':if(NET.client&&!G.over)endGame(m.w===G.me.id,m.how);break;
+  case 'over':if(NET.client&&!G.over)endGame(ally(G.teams[m.w],G.me),m.how);break;
   // ---- in game, client -> host
   default:if(NET.host&&NET.started&&m.pid)netCmd(m)}}
 // ---- host: carry out a friend's command as their team
@@ -1418,7 +1456,7 @@ function clientUpdate(dt){G.time+=dt;G.nk=0;G.night=false;const me=G.me,h=me.her
  updProjs(dt);updAnimals(dt);for(let i=G.stuck.length-1;i>=0;i--){G.stuck[i].t-=dt;if(G.stuck[i].t<=0)G.stuck.splice(i,1)}updFalls(dt);
  for(let i=G.corpses.length-1;i>=0;i--){const c=G.corpses[i];c.deadT+=dt;if(c.deadT>6)G.corpses.splice(i,1)}
  paintUpload();
- if(!G.over&&!me.alive)endGame(false)}
+ if(!G.over&&!me.alive&&!G.spec){if(G.teams.some(o=>o!==me&&o.alive&&ally(o,me))){G.spec=1;toast('Your castle fell, but your team is still fighting! Watch them win!','warn')}else endGame(false)}}
 // keep the world running for friends when the host's tab is in the background (browsers pause hidden tabs)
 let bgW=null;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&NET.host&&NET.started){if(!bgW){try{bgW=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'])));let lt=performance.now();
